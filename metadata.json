@@ -1,0 +1,6 @@
+{
+  "name": "POSTWISE — Smart Content Scheduler",
+  "description": "Smart social media content scheduler, editorial planner, optimal posting time analyzer, and analytics workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
