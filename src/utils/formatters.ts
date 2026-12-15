@@ -1,13 +1,17 @@
-import type { ContentStatus, Platform, PlannerStage } from '../types';
+import type { AppLanguage, ContentStatus, Platform, PlannerStage } from '../types';
+import { LOCALE_MAP } from '../i18n/translations';
 
-export function formatCompactNumber(num: number): string {
+export function formatCompactNumber(
+  num: number,
+  language: AppLanguage = 'en'
+): string {
   if (num >= 1_000_000) {
     return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   }
   if (num >= 1_000) {
     return `${(num / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   }
-  return num.toLocaleString('id-ID');
+  return num.toLocaleString(LOCALE_MAP[language] || 'en-US');
 }
 
 export function getTimezoneSuffix(timezone: string): string {
@@ -20,6 +24,16 @@ export function getTimezoneSuffix(timezone: string): string {
       return 'WIT';
     case 'Asia/Singapore':
       return 'SGT';
+    case 'America/New_York':
+      return 'EST';
+    case 'America/Los_Angeles':
+      return 'PST';
+    case 'Europe/London':
+      return 'GMT';
+    case 'Europe/Paris':
+      return 'CET';
+    case 'Asia/Tokyo':
+      return 'JST';
     case 'UTC':
       return 'UTC';
     default:
@@ -27,11 +41,14 @@ export function getTimezoneSuffix(timezone: string): string {
   }
 }
 
-export function formatDisplayDate(dateStr: string): string {
+export function formatDisplayDate(
+  dateStr: string,
+  language: AppLanguage = 'en'
+): string {
   const [y, m, d] = dateStr.split('-').map(Number);
   if (!y || !m || !d) return dateStr;
   const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString('id-ID', {
+  return date.toLocaleDateString(LOCALE_MAP[language] || 'en-US', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -56,24 +73,24 @@ export const STATUS_STYLES: Record<
     label: 'Published',
   },
   Scheduled: {
-    bg: 'bg-[#E1F1F7] dark:bg-[#227796]/25',
-    text: 'text-[#1D6B87] dark:text-[#7DD3EC]',
-    border: 'border-[#B6DCE9] dark:border-[#227796]/40',
-    dot: 'bg-[#227796] dark:bg-[#5CB8D9]',
+    bg: 'bg-[#E6EEF6] dark:bg-[#2C5282]/30',
+    text: 'text-[#2C5282] dark:text-[#93C5FD]',
+    border: 'border-[#2C5282]/25 dark:border-[#63B3ED]/35',
+    dot: 'bg-[#2C5282] dark:bg-[#63B3ED]',
     label: 'Scheduled',
   },
   Draft: {
-    bg: 'bg-slate-100 dark:bg-white/[0.06]',
-    text: 'text-slate-700 dark:text-white/75',
-    border: 'border-slate-300/70 dark:border-white/15',
-    dot: 'bg-slate-500 dark:bg-white/50',
+    bg: 'bg-[#F0F4F8] dark:bg-white/[0.06]',
+    text: 'text-[#4A5568] dark:text-[#CBD5E1]',
+    border: 'border-[#CBD5E1] dark:border-white/15',
+    dot: 'bg-[#64748B] dark:bg-white/50',
     label: 'Draft',
   },
   'Needs Revision': {
-    bg: 'bg-[#FCEFE6] dark:bg-[#F7934C]/20',
-    text: 'text-[#B45309] dark:text-[#FDBA74]',
-    border: 'border-[#F5CFB6] dark:border-[#F7934C]/35',
-    dot: 'bg-[#F7934C] dark:bg-[#FDBA74]',
+    bg: 'bg-[#FEF6E4] dark:bg-[#D69E2E]/20',
+    text: 'text-[#975A16] dark:text-[#F6C453]',
+    border: 'border-[#D69E2E]/40 dark:border-[#D69E2E]/40',
+    dot: 'bg-[#D69E2E] dark:bg-[#F6C453]',
     label: 'Needs Revision',
   },
 };

@@ -1,0 +1,416 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and workspace preferences synchronized after Google, Microsoft, or Apple sign-in.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown across the workspace",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Profile avatar URL or empty string",
+          "maxLength": 1024
+        },
+        "providerId": {
+          "type": "string",
+          "description": "OAuth sign-in provider identifier",
+          "enum": ["google.com", "microsoft.com", "apple.com"],
+          "maxLength": 40
+        },
+        "role": {
+          "type": "string",
+          "description": "Workspace role title",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "timezone": {
+          "type": "string",
+          "description": "Preferred scheduling timezone",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "theme": {
+          "type": "string",
+          "description": "Preferred UI theme mode",
+          "enum": ["light", "dark"],
+          "maxLength": 10
+        },
+        "language": {
+          "type": "string",
+          "description": "Preferred interface language code",
+          "enum": ["en", "id", "es", "fr"],
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was first created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was last updated"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "providerId",
+        "role",
+        "timezone",
+        "theme",
+        "language",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationPreferences": {
+      "title": "NotificationPreferences",
+      "description": "Per-user editorial notification preference toggles.",
+      "type": "object",
+      "properties": {
+        "scheduleReminder": {
+          "type": "boolean",
+          "description": "Remind before scheduled content publishes"
+        },
+        "optimalTimeAlert": {
+          "type": "boolean",
+          "description": "Alert when optimal posting window begins"
+        },
+        "revisionAlert": {
+          "type": "boolean",
+          "description": "Alert for items marked Needs Revision"
+        },
+        "weeklyDigest": {
+          "type": "boolean",
+          "description": "Weekly editorial digest toggle"
+        }
+      },
+      "required": [
+        "scheduleReminder",
+        "optimalTimeAlert",
+        "revisionAlert",
+        "weeklyDigest"
+      ]
+    },
+    "WorkspaceState": {
+      "title": "WorkspaceState",
+      "description": "Tracks workspace initialization state and notification preferences for cross-device sync.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Authentication owner UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "initialized": {
+          "type": "boolean",
+          "description": "Whether initial workspace content has been bootstrapped to Firestore"
+        },
+        "notificationPrefs": {
+          "type": "object",
+          "$ref": "#/entities/NotificationPreferences",
+          "description": "Synced notification preferences"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace state was created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace state was updated"
+        }
+      },
+      "required": [
+        "ownerId",
+        "initialized",
+        "notificationPrefs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContentMetrics": {
+      "title": "ContentMetrics",
+      "description": "Engagement and reach counters for a scheduled or published post.",
+      "type": "object",
+      "properties": {
+        "reach": { "type": "number" },
+        "impressions": { "type": "number" },
+        "likes": { "type": "number" },
+        "comments": { "type": "number" },
+        "shares": { "type": "number" },
+        "saves": { "type": "number" },
+        "engagementRate": { "type": "number" }
+      },
+      "required": [
+        "reach",
+        "impressions",
+        "likes",
+        "comments",
+        "shares",
+        "saves",
+        "engagementRate"
+      ]
+    },
+    "UploadedVideoMeta": {
+      "title": "UploadedVideoMeta",
+      "description": "Metadata for a device video attached to a content item.",
+      "type": "object",
+      "properties": {
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "size": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      },
+      "required": ["fileName", "mimeType", "size", "updatedAt"]
+    },
+    "ContentItem": {
+      "title": "ContentItem",
+      "description": "Scheduled, drafted, or published social content item synchronized across devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Content item identifier matching document ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Authentication owner UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "time": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["Instagram", "TikTok", "Facebook", "LinkedIn"],
+          "maxLength": 20
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Public Relations",
+            "Digital Marketing",
+            "Edukasi",
+            "Komunikasi Organisasi"
+          ],
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Scheduled", "Published", "Needs Revision"],
+          "maxLength": 30
+        },
+        "plannerStage": {
+          "type": "string",
+          "enum": ["Ideas", "In Progress", "Ready to Publish", "Published"],
+          "maxLength": 30
+        },
+        "format": {
+          "type": "string",
+          "enum": ["Reels", "Carousel", "Story", "Video", "Image"],
+          "maxLength": 20
+        },
+        "targetAudience": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "metrics": {
+          "type": "object",
+          "$ref": "#/entities/ContentMetrics"
+        },
+        "uploadedVideo": {
+          "type": "object",
+          "$ref": "#/entities/UploadedVideoMeta",
+          "description": "Attached video metadata or null when no video is attached"
+        },
+        "clientCreatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "description",
+        "caption",
+        "date",
+        "time",
+        "platform",
+        "category",
+        "status",
+        "plannerStage",
+        "format",
+        "targetAudience",
+        "metrics",
+        "uploadedVideo",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User editorial notification item.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "timeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "link": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "message",
+        "timeLabel",
+        "read",
+        "link",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private owner-only user profile and workspace preferences."
+    },
+    "/users/{userId}/workspace/{stateId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceState"
+      },
+      "description": "Owner-only workspace initialization sentinel and notification preferences (canonical stateId = 'state')."
+    },
+    "/users/{userId}/contents/{contentId}": {
+      "schema": {
+        "$ref": "#/entities/ContentItem"
+      },
+      "description": "Owner-only scheduled, drafted, and published content items."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/NotificationItem"
+      },
+      "description": "Owner-only editorial notifications and read states."
+    }
+  }
+}

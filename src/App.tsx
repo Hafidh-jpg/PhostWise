@@ -11,19 +11,29 @@ import {
   useLocation,
 } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { AuthProvider } from './context/AuthContext';
 import { PostwiseProvider } from './context/PostwiseContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AuthModal } from './components/AuthModal';
 import { Layout } from './components/Layout';
+import { SmoothScroll } from './components/SmoothScroll';
 import { LandingPage } from './pages/LandingPage';
+import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { CalendarPage } from './pages/CalendarPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { OptimalTimePage } from './pages/OptimalTimePage';
-import { AnalyticsPage } from './pages/AnalyticsPage';
+import { AiAssistantPage } from './pages/AiAssistantPage';
+import { ContentGalleryPage } from './pages/ContentGalleryPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 function AnimatedRoutes() {
   const location = useLocation();
-  const routeGroupKey = location.pathname === '/' ? 'landing' : 'workspace';
+  const routeGroupKey =
+    location.pathname === '/'
+      ? 'landing'
+      : location.pathname === '/login'
+        ? 'login'
+        : 'workspace';
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -36,12 +46,15 @@ function AnimatedRoutes() {
       >
         <Routes location={location}>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginPage />} />
           <Route element={<Layout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/calendar" element={<Navigate to="/dashboard" replace />} />
             <Route path="/planner" element={<PlannerPage />} />
+            <Route path="/gallery" element={<ContentGalleryPage />} />
             <Route path="/optimal-time" element={<OptimalTimePage />} />
-            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/ai-assistant" element={<AiAssistantPage />} />
+            <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -53,12 +66,18 @@ function AnimatedRoutes() {
 
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <PostwiseProvider>
-        <BrowserRouter>
-          <AnimatedRoutes />
-        </BrowserRouter>
-      </PostwiseProvider>
-    </MotionConfig>
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <AuthProvider>
+          <PostwiseProvider>
+            <BrowserRouter>
+              <SmoothScroll />
+              <AnimatedRoutes />
+              <AuthModal />
+            </BrowserRouter>
+          </PostwiseProvider>
+        </AuthProvider>
+      </MotionConfig>
+    </ErrorBoundary>
   );
 }

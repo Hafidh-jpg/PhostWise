@@ -1,21 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { Clock3, CalendarCheck2, Info, TrendingUp, Plus } from 'lucide-react';
+  AlertTriangle,
+  CalendarCheck2,
+  Clock3,
+  Info,
+  Plus,
+  Sparkles,
+} from 'lucide-react';
 import { PLATFORM_OPTIMAL_MODELS } from '../data/seedData';
 import { usePostwise } from '../context/PostwiseContext';
-import type { Platform } from '../types';
+import { fmt } from '../i18n/translations';
+import { fetchOptimalTimeAdvice } from '../utils/aiClient';
+import type { OptimalAiAdvice, Platform } from '../types';
 import { getTimezoneSuffix } from '../utils/formatters';
 import {
   ScrollItem,
@@ -43,10 +40,13 @@ const OPTIMAL_START_BY_PLATFORM: Record<Platform, string> = {
 };
 
 export function OptimalTimePage() {
-  const { contents, settings, openCreateModal } = usePostwise();
+  const { contents, settings, t, openCreateModal } = usePostwise();
   const [selectedPlatform, setSelectedPlatform] =
     useState<Platform>('Instagram');
   const [showClockIntro, setShowClockIntro] = useState(true);
+  const [aiAdvice, setAiAdvice] = useState<OptimalAiAdvice | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -54,6 +54,11 @@ export function OptimalTimePage() {
     }, 750);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    setAiAdvice(null);
+    setAiError('');
+  }, [selectedPlatform, settings.language]);
 
   const tzSuffix = getTimezoneSuffix(settings.timezone);
 
@@ -63,79 +68,60 @@ export function OptimalTimePage() {
       (c) => c.platform === selectedPlatform && c.status === 'Published'
     );
 
-    const hourlyActivity = base.hourlyActivity.map((slot) => {
-      const slotHour = parseInt(slot.hour.split('.')[0], 10);
-      const matchingPosts = userPosts.filter((p) => {
-        const postHour = parseInt(p.time.split(':')[0], 10);
-        return Math.abs(postHour - slotHour) <= 1;
-      });
-      if (matchingPosts.length === 0) return slot;
-      const avgUserEng =
-        matchingPosts.reduce((sum, p) => sum + p.metrics.engagementRate, 0) /
-        matchingPosts.length;
-      const blendedEng = Number(
-        (slot.engagement * 0.7 + avgUserEng * 0.3).toFixed(1)
-      );
-      return {
-        ...slot,
-        engagement: blendedEng,
-      };
-    });
+    const heatmap = base.heatmap.map((row, idx) => ({
+      ...row,
+      day: t.calendar.weekdays[idx] || row.day,
+    }));
 
     const hourBuckets = [
       {
         window: `06.00 – 09.00 ${tzSuffix}`,
-        label: 'Pagi Awal',
-        avgEngagement: hourlyActivity[1].engagement,
-        audienceShare: `${hourlyActivity[1].activity}%`,
+        label: t.optimal.bucketLabels[0],
+        activityScore: base.hourlyActivity[1].activity,
       },
       {
         window: `12.00 – 14.00 ${tzSuffix}`,
-        label: 'Istirahat Siang',
-        avgEngagement: hourlyActivity[3].engagement,
-        audienceShare: `${hourlyActivity[3].activity}%`,
+        label: t.optimal.bucketLabels[1],
+        activityScore: base.hourlyActivity[3].activity,
       },
       {
         window: `15.00 – 17.30 ${tzSuffix}`,
-        label: 'Sore Kerja',
-        avgEngagement: hourlyActivity[5].engagement,
-        audienceShare: `${hourlyActivity[5].activity}%`,
+        label: t.optimal.bucketLabels[2],
+        activityScore: base.hourlyActivity[5].activity,
       },
       {
         window: `18.00 – 20.00 ${tzSuffix}`,
-        label: 'Prime-Time Malam',
-        avgEngagement: hourlyActivity[7].engagement,
-        audienceShare: `${hourlyActivity[7].activity}%`,
+        label: t.optimal.bucketLabels[3],
+        activityScore: base.hourlyActivity[7].activity,
       },
       {
         window: `20.30 – 22.00 ${tzSuffix}`,
-        label: 'Malam Santai',
-        avgEngagement: hourlyActivity[9].engagement,
-        audienceShare: `${hourlyActivity[9].activity}%`,
+        label: t.optimal.bucketLabels[4],
+        activityScore: base.hourlyActivity[9].activity,
       },
     ];
 
     return {
       ...base,
-      hourlyActivity,
+      heatmap,
       hourBuckets,
       userSampleCount: userPosts.length,
     };
-  }, [contents, selectedPlatform, tzSuffix]);
+  }, [contents, selectedPlatform, tzSuffix, t.calendar.weekdays, t.optimal.bucketLabels]);
 
   const heatmapCellStyle = (level: 'low' | 'medium' | 'high') => {
     switch (level) {
       case 'high':
-        return 'bg-[#7C3AED] text-white border-[#A855F7] shadow-sm shadow-purple-950/30';
+        return 'bg-[#2C5282] text-white border-[#D69E2E] shadow-sm shadow-[#1A202C]/25';
       case 'medium':
-        return 'bg-purple-300/80 dark:bg-[#7C3AED]/45 text-purple-950 dark:text-purple-100 border-purple-400/70 dark:border-[#A855F7]/40';
+        return 'bg-[#2C5282]/22 dark:bg-[#2C5282]/50 text-[#1A202C] dark:text-[#F0F4F8] border-[#2C5282]/35 dark:border-[#63B3ED]/35';
       case 'low':
-        return 'bg-purple-50/70 dark:bg-white/[0.05] text-[#5B4D7A] dark:text-white/60 border-purple-200/70 dark:border-white/10';
+        return 'bg-[#F0F4F8] dark:bg-white/[0.05] text-[#4A5568] dark:text-[#F0F4F8]/60 border-[#2C5282]/14 dark:border-white/10';
     }
   };
 
   const glassCard =
-    'rounded-3xl bg-white/80 dark:bg-[#120F1D]/72 backdrop-blur-xl border border-purple-200/70 dark:border-white/10 shadow-sm dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-[#A855F7]/65 dark:hover:border-[#C084FC]/50 hover:shadow-[0_18px_42px_-8px_rgba(124,58,237,0.24)] dark:hover:shadow-[0_20px_48px_-8px_rgba(168,85,247,0.28)]';
+    'rounded-3xl bg-white/85 dark:bg-[#1A202C]/78 backdrop-blur-xl border border-[#2C5282]/16 dark:border-white/10 shadow-sm dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-[#D69E2E]/65 dark:hover:border-[#D69E2E]/55 hover:shadow-[0_18px_42px_-8px_rgba(44,82,130,0.2)] dark:hover:shadow-[0_20px_48px_-8px_rgba(44,82,130,0.3)]';
 
   return (
     <AnimatePresence mode="wait">
@@ -149,7 +135,7 @@ export function OptimalTimePage() {
           className={`min-h-[440px] ${glassCard} flex flex-col items-center justify-center p-8`}
         >
           <div className="relative w-36 h-36 flex items-center justify-center">
-            <div className="absolute inset-2 rounded-full bg-[#7C3AED]/25 dark:bg-[#A855F7]/20 blur-2xl" />
+            <div className="absolute inset-2 rounded-full bg-[#2C5282]/20 dark:bg-[#D69E2E]/20 blur-2xl" />
             <svg
               viewBox="0 0 140 140"
               className="relative z-10 w-full h-full"
@@ -160,7 +146,7 @@ export function OptimalTimePage() {
                 cx="70"
                 cy="70"
                 r="56"
-                className="fill-purple-50/75 dark:fill-[#1A132B]/85 stroke-[#7C3AED] dark:stroke-[#C084FC]"
+                className="fill-[#F0F4F8] dark:fill-[#1A202C]/90 stroke-[#2C5282] dark:stroke-[#63B3ED]"
                 strokeWidth="3.5"
               />
               <circle
@@ -168,7 +154,7 @@ export function OptimalTimePage() {
                 cy="70"
                 r="49"
                 fill="none"
-                className="stroke-purple-300/60 dark:stroke-white/15"
+                className="stroke-[#2C5282]/25 dark:stroke-white/15"
                 strokeWidth="1"
               />
 
@@ -189,8 +175,8 @@ export function OptimalTimePage() {
                     strokeLinecap="round"
                     className={
                       isCardinal
-                        ? 'stroke-[#7C3AED] dark:stroke-[#C084FC]'
-                        : 'stroke-purple-400/70 dark:stroke-white/40'
+                        ? 'stroke-[#2C5282] dark:stroke-[#F6C453]'
+                        : 'stroke-[#2C5282]/45 dark:stroke-white/40'
                     }
                   />
                 );
@@ -210,7 +196,7 @@ export function OptimalTimePage() {
                     y2="-24"
                     strokeWidth="4"
                     strokeLinecap="round"
-                    className="stroke-[#5B21B6] dark:stroke-white"
+                    className="stroke-[#1A202C] dark:stroke-[#F0F4F8]"
                   />
                 </motion.g>
 
@@ -226,7 +212,7 @@ export function OptimalTimePage() {
                     y2="-36"
                     strokeWidth="2.8"
                     strokeLinecap="round"
-                    className="stroke-[#7C3AED] dark:stroke-[#C084FC]"
+                    className="stroke-[#2C5282] dark:stroke-[#63B3ED]"
                   />
                 </motion.g>
 
@@ -242,7 +228,7 @@ export function OptimalTimePage() {
                     y2="-41"
                     strokeWidth="1.5"
                     strokeLinecap="round"
-                    className="stroke-[#A855F7] dark:stroke-[#DDD6FE]"
+                    className="stroke-[#D69E2E] dark:stroke-[#F6C453]"
                   />
                 </motion.g>
 
@@ -251,17 +237,17 @@ export function OptimalTimePage() {
                   cx="0"
                   cy="0"
                   r="4.2"
-                  className="fill-[#7C3AED] dark:fill-[#C084FC]"
+                  className="fill-[#D69E2E] dark:fill-[#F6C453]"
                 />
               </g>
             </svg>
           </div>
 
-          <p className="mt-4 text-sm font-semibold tracking-wide text-[#140F24] dark:text-white">
-            Menganalisis Waktu Optimal...
+          <p className="mt-4 text-sm font-semibold tracking-wide text-[#1A202C] dark:text-[#F0F4F8]">
+            {t.optimal.loadingTitle}
           </p>
-          <p className="mt-1 text-xs text-[#5B4D7A] dark:text-white/55">
-            Memetakan puncak aktivitas audiens dan jam unggah terbaik
+          <p className="mt-1 text-xs text-[#4A5568] dark:text-[#F0F4F8]/60">
+            {t.optimal.loadingSub}
           </p>
         </motion.div>
       ) : (
@@ -274,11 +260,11 @@ export function OptimalTimePage() {
         >
       {/* Platform Filter + Methodology Note */}
       <ScrollSection>
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
         <div
-          className="inline-flex flex-wrap p-1 rounded-2xl bg-white/80 dark:bg-[#120F1D]/72 backdrop-blur-xl border border-purple-200/70 dark:border-white/10 gap-1"
+          className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1 rounded-2xl bg-white/85 dark:bg-[#1A202C]/78 backdrop-blur-xl border border-[#2C5282]/16 dark:border-white/10 gap-1"
           role="tablist"
-          aria-label="Filter platform"
+          aria-label={t.calendar.allPlatforms}
         >
           {PLATFORMS.map((platform) => (
             <button
@@ -287,10 +273,10 @@ export function OptimalTimePage() {
               role="tab"
               aria-selected={selectedPlatform === platform}
               onClick={() => setSelectedPlatform(platform)}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 whitespace-nowrap ${
+              className={`h-9 px-3.5 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap ${
                 selectedPlatform === platform
-                  ? 'bg-[#7C3AED] text-white shadow-sm'
-                  : 'text-[#4A3D6B] dark:text-white/70 hover:bg-purple-50 dark:hover:bg-white/10'
+                  ? 'bg-[#2C5282] text-white shadow-sm'
+                  : 'text-[#475569] dark:text-[#CBD5E1]/85 hover:bg-[#F0F4F8] dark:hover:bg-white/10'
               }`}
             >
               {platform}
@@ -298,46 +284,38 @@ export function OptimalTimePage() {
           ))}
         </div>
 
-        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/80 dark:bg-[#120F1D]/72 backdrop-blur-xl border border-purple-200/70 dark:border-white/10 text-xs text-[#5B4D7A] dark:text-white/70 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#A855F7]/60 hover:shadow-md">
-          <Info className="w-4 h-4 text-[#7C3AED] dark:text-[#C084FC] shrink-0" />
-          <span>
-            Simulasi berbasis {model.userSampleCount} konten tersimpan & data
-            historis demo (bukan koneksi API real-time platform).
-          </span>
+        <div className="min-h-[44px] w-full lg:w-auto inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/85 dark:bg-[#1A202C]/78 backdrop-blur-xl border border-[#2C5282]/16 dark:border-white/10 text-xs text-[#475569] dark:text-[#CBD5E1]/85 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D69E2E]/65 hover:shadow-md">
+          <Info className="w-4 h-4 text-[#2C5282] dark:text-[#F6C453] shrink-0" />
+          <span>{fmt(t.optimal.simNote, { count: model.userSampleCount })}</span>
         </div>
       </div>
       </ScrollSection>
 
       {/* Hero Recommendation Strip */}
       <ScrollSection delay={0.06}>
-      <section className="rounded-3xl bg-gradient-to-br from-[#2E1065]/92 via-[#1E103C]/92 to-[#0B0914]/95 backdrop-blur-xl text-white p-6 sm:p-7 border border-[#7C3AED]/45 shadow-xl shadow-purple-950/30 transition-all duration-300 hover:-translate-y-1 hover:scale-[1.008] hover:border-[#C084FC]/70 hover:shadow-[0_22px_52px_rgba(124,58,237,0.38)]">
+      <section className="rounded-3xl bg-gradient-to-br from-[#1A202C] via-[#2C5282] to-[#1E3A5F] backdrop-blur-xl text-white p-6 sm:p-7 border border-[#D69E2E]/40 shadow-xl shadow-[#1A202C]/25 transition-all duration-300 hover:-translate-y-1 hover:scale-[1.008] hover:border-[#D69E2E]/75 hover:shadow-[0_22px_52px_rgba(44,82,130,0.35)]">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
-          <div className="lg:col-span-2 space-y-2">
-            <p className="text-xs font-semibold tracking-wide text-[#DDD6FE]">
-              Your Best Posting Time · {selectedPlatform}
+          <div className="lg:col-span-2 min-w-0 space-y-2">
+            <p className="text-xs font-semibold tracking-wide text-[#F0F4F8]/80">
+              {fmt(t.optimal.bestTimeLabel, { platform: selectedPlatform })}
             </p>
             <h2 className="text-2xl sm:text-4xl font-extrabold font-display tracking-tight tabular-nums">
               <ScrollWords
-                key={`hero-${selectedPlatform}`}
+                key={`hero-${selectedPlatform}-${settings.language}`}
                 text={model.bestWindow.replace('WIB', tzSuffix)}
                 stagger={0.05}
               />
             </h2>
             <div className="flex flex-wrap items-center gap-4 pt-1 text-sm">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#C084FC]">
-                <TrendingUp className="w-4 h-4" />
-                Engagement Potential: {model.engagementLift}
-              </span>
-              <span className="text-white/30">|</span>
-              <span className="inline-flex items-center gap-1.5 text-purple-100">
-                <CalendarCheck2 className="w-4 h-4 text-[#DDD6FE]" />
-                Hari Terbaik:{' '}
+              <span className="inline-flex items-center gap-1.5 text-[#F0F4F8]/90">
+                <CalendarCheck2 className="w-4 h-4 text-[#F6C453]" />
+                {t.optimal.bestDayLabel}{' '}
                 <strong className="text-white">{model.bestDay}</strong>
               </span>
             </div>
           </div>
 
-          <div className="flex lg:justify-end">
+          <div className="w-full lg:w-auto flex lg:justify-end">
             <button
               type="button"
               onClick={() =>
@@ -348,197 +326,188 @@ export function OptimalTimePage() {
                   status: 'Scheduled',
                 })
               }
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-purple-50 text-[#5B21B6] text-sm font-bold transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:shadow-[0_12px_28px_rgba(255,255,255,0.28)] shadow-sm whitespace-nowrap"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#D69E2E] hover:bg-[#B7791F] text-[#1A202C] text-sm font-bold transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:shadow-[0_12px_28px_rgba(214,158,46,0.38)] shadow-sm whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
-              Jadwalkan di Jam Terbaik
+              <Plus className="w-4 h-4 shrink-0" />
+              {t.optimal.scheduleBestBtn}
             </button>
           </div>
         </div>
       </section>
       </ScrollSection>
 
-      {/* Hourly Activity & Daily Engagement Charts */}
-      <ScrollStagger className="grid grid-cols-1 lg:grid-cols-2 gap-6" stagger={0.1}>
-        {/* Hourly Audience Activity */}
-        <ScrollItem>
+      {/* Google Gemini Personalized Timing Advisor */}
+      <ScrollSection delay={0.08}>
         <section className={`${glassCard} p-5 sm:p-6`}>
-          <div className="mb-4">
-            <h3 className="text-base font-bold text-[#140F24] dark:text-white">
-              <ScrollWords
-                key={`hourly-${selectedPlatform}`}
-                text={`Aktivitas Audiens Berdasarkan Jam (${selectedPlatform})`}
-                stagger={0.045}
-              />
-            </h3>
-            <p className="text-xs text-[#5B4D7A] dark:text-white/60 mt-0.5">
-              Indeks audiens aktif (0–100) sepanjang hari dalam zona {tzSuffix}
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#D69E2E]/18 border border-[#D69E2E]/40 text-[11px] font-bold text-[#975A16] dark:text-[#F6C453] mb-1.5">
+                <Sparkles className="w-3 h-3 shrink-0" />
+                <span>{t.optimal.aiAdvisorBadge}</span>
+              </div>
+              <h3 className="text-base sm:text-lg font-bold tracking-tight text-[#1A202C] dark:text-[#F0F4F8] break-words">
+                {fmt(t.optimal.aiAdvisorTitle, { platform: selectedPlatform })}
+              </h3>
+            </div>
+
+            <button
+              type="button"
+              disabled={aiLoading}
+              onClick={async () => {
+                setAiLoading(true);
+                setAiError('');
+                try {
+                  const platformPosts = contents
+                    .filter((c) => c.platform === selectedPlatform)
+                    .slice(0, 8)
+                    .map(({ title, time, status, category }) => ({
+                      title,
+                      time,
+                      status,
+                      category,
+                    }));
+                  const advice = await fetchOptimalTimeAdvice({
+                    platform: selectedPlatform,
+                    timezone: settings.timezone,
+                    language: settings.language,
+                    bestWindow: model.bestWindow.replace('WIB', tzSuffix),
+                    bestDay: model.bestDay,
+                    posts: platformPosts,
+                  });
+                  setAiAdvice(advice);
+                } catch (err) {
+                  setAiError(
+                    err instanceof Error
+                      ? err.message
+                      : 'Failed to load Gemini timing strategy.'
+                  );
+                } finally {
+                  setAiLoading(false);
+                }
+              }}
+              className="h-10 w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#2C5282] hover:bg-[#1E3A5F] disabled:opacity-60 text-white text-xs sm:text-sm font-bold transition-all shadow-sm whitespace-nowrap shrink-0"
+            >
+              <Sparkles className={`w-4 h-4 text-[#F6C453] shrink-0 ${aiLoading ? 'animate-spin' : ''}`} />
+              {aiLoading ? t.optimal.aiAdvisorLoading : t.optimal.aiAdvisorBtn}
+            </button>
           </div>
 
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={model.hourlyActivity}
-                margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="optHourGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.38} />
-                    <stop offset="95%" stopColor="#C084FC" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="rgba(168, 85, 247, 0.16)"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="hour"
-                  tick={{ fontSize: 11, fill: '#9487B8' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  tick={{ fontSize: 11, fill: '#9487B8' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#120F1D',
-                    border: '1px solid rgba(192, 132, 252, 0.25)',
-                    borderRadius: '12px',
-                    color: '#FFFFFF',
-                    fontSize: '12px',
-                  }}
-                  formatter={(v) => [`${Number(v ?? 0)} / 100`, 'Skor Aktivitas']}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="activity"
-                  stroke="#A855F7"
-                  strokeWidth={2.5}
-                  fill="url(#optHourGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          {aiError && (
+            <div className="mb-3 rounded-2xl bg-red-500/12 border border-red-400/35 p-3 text-xs sm:text-sm text-red-700 dark:text-red-300 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{aiError}</span>
+            </div>
+          )}
+
+          {aiAdvice ? (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-2xl bg-[#F0F4F8] dark:bg-white/[0.04] border border-[#2C5282]/14 dark:border-white/10">
+                <p className="text-sm font-bold text-[#1A202C] dark:text-[#F0F4F8]">
+                  {aiAdvice.headline}
+                </p>
+                <p className="text-xs text-[#4A5568] dark:text-[#CBD5E1]/80 mt-1 leading-relaxed">
+                  {aiAdvice.rationale}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+                {aiAdvice.recommendedSlots.map((slot, idx) => (
+                  <div
+                    key={`${slot.day}-${slot.time}-${idx}`}
+                    className="h-full p-4 rounded-2xl border border-[#2C5282]/16 dark:border-white/10 bg-white/70 dark:bg-white/[0.03] flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#2C5282] dark:text-[#90CDF4]">
+                          {slot.day}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-[#D69E2E]/20 text-[#975A16] dark:text-[#F6C453] text-[11px] font-mono font-bold tabular-nums shrink-0">
+                          {slot.time} {tzSuffix}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#475569] dark:text-[#CBD5E1]/85 mt-1.5 leading-relaxed">
+                        {slot.reason}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openCreateModal({
+                          platform: selectedPlatform,
+                          time: /^\d{2}:\d{2}$/.test(slot.time)
+                            ? slot.time
+                            : OPTIMAL_START_BY_PLATFORM[selectedPlatform],
+                          date: '2026-11-26',
+                          status: 'Scheduled',
+                        })
+                      }
+                      className="h-9 w-full px-3 rounded-xl bg-[#D69E2E] hover:bg-[#B7791F] text-[#1A202C] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                      {t.optimal.aiAdvisorUseSlot}
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="text-xs text-[#1A202C] dark:text-[#F0F4F8]/90 pt-2 border-t border-[#2C5282]/12 dark:border-white/10">
+                <span className="font-bold text-[#2C5282] dark:text-[#F6C453]">
+                  {t.optimal.aiAdvisorNextAction}:{' '}
+                </span>
+                <span>{aiAdvice.nextAction}</span>
+              </div>
+            </div>
+          ) : (
+            !aiError && (
+              <p className="text-xs text-[#475569] dark:text-[#CBD5E1]/80">
+                {t.optimal.aiAdvisorEmpty}
+              </p>
+            )
+          )}
         </section>
-        </ScrollItem>
+      </ScrollSection>
 
-        {/* Daily Engagement Rate */}
-        <ScrollItem>
-        <section className={`${glassCard} p-5 sm:p-6`}>
-          <div className="mb-4">
-            <h3 className="text-base font-bold text-[#140F24] dark:text-white">
-              <ScrollWords
-                key={`daily-${selectedPlatform}`}
-                text={`Engagement Rate Berdasarkan Hari (${selectedPlatform})`}
-                stagger={0.045}
-              />
-            </h3>
-            <p className="text-xs text-[#5B4D7A] dark:text-white/60 mt-0.5">
-              Rata-rata interaksi per hari (Senin – Minggu)
-            </p>
-          </div>
-
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={model.dailyEngagement}
-                margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="rgba(168, 85, 247, 0.16)"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="day"
-                  tick={{ fontSize: 12, fill: '#9487B8' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tickFormatter={(v) => `${v}%`}
-                  tick={{ fontSize: 11, fill: '#9487B8' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#120F1D',
-                    border: '1px solid rgba(192, 132, 252, 0.25)',
-                    borderRadius: '12px',
-                    color: '#FFFFFF',
-                    fontSize: '12px',
-                  }}
-                  formatter={(v) => [`${Number(v ?? 0)}%`, 'Engagement Rate']}
-                />
-                <Bar dataKey="rate" radius={[8, 8, 0, 0]}>
-                  {model.dailyEngagement.map((entry) => {
-                    const maxRate = Math.max(
-                      ...model.dailyEngagement.map((d) => d.rate)
-                    );
-                    return (
-                      <Cell
-                        key={entry.day}
-                        fill={
-                          entry.rate >= maxRate - 0.3 ? '#7C3AED' : '#C084FC'
-                        }
-                      />
-                    );
-                  })}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-        </ScrollItem>
-      </ScrollStagger>
-
-      {/* Heatmap + Hourly Performance Comparison */}
-      <ScrollStagger className="grid grid-cols-1 xl:grid-cols-3 gap-6" stagger={0.1}>
+      {/* Heatmap + Time-Slot Activity Comparison */}
+      <ScrollStagger className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch" stagger={0.1}>
         {/* Heatmap */}
-        <ScrollItem className="xl:col-span-2">
-        <section className={`${glassCard} p-5 sm:p-6 h-full`}>
+        <ScrollItem className="xl:col-span-2 min-w-0 flex">
+        <section className={`${glassCard} p-5 sm:p-6 w-full h-full min-w-0`}>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
-              <h3 className="text-base font-bold text-[#140F24] dark:text-white">
+              <h3 className="text-base sm:text-lg font-bold tracking-tight text-[#1A202C] dark:text-[#F0F4F8]">
                 <ScrollWords
-                  key={`heatmap-${selectedPlatform}`}
-                  text={`Heatmap Performa Jam & Hari (${selectedPlatform})`}
+                  key={`heatmap-${selectedPlatform}-${settings.language}`}
+                  text={fmt(t.optimal.heatmapTitle, {
+                    platform: selectedPlatform,
+                  })}
                   stagger={0.045}
                 />
               </h3>
-              <p className="text-xs text-[#5B4D7A] dark:text-white/60 mt-0.5">
-                Klik sel heatmap mana saja untuk langsung menjadwalkan konten di
-                slot tersebut.
+              <p className="text-xs text-[#475569] dark:text-[#CBD5E1]/80 mt-0.5">
+                {t.optimal.heatmapSub}
               </p>
             </div>
 
-            <div className="flex items-center gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#1A202C] dark:text-[#F0F4F8]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-purple-50/70 dark:bg-white/[0.06] border border-purple-200 dark:border-white/15" />
-                Rendah
+                <span className="w-3 h-3 rounded bg-[#F0F4F8] dark:bg-white/[0.06] border border-[#2C5282]/20 dark:border-white/15" />
+                {t.optimal.low}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-purple-300 dark:bg-[#7C3AED]/45 border border-purple-400 dark:border-[#A855F7]/40" />
-                Sedang
+                <span className="w-3 h-3 rounded bg-[#2C5282]/25 dark:bg-[#2C5282]/50 border border-[#2C5282]/40 dark:border-[#63B3ED]/40" />
+                {t.optimal.medium}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-[#7C3AED]" />
-                Tinggi
+                <span className="w-3 h-3 rounded bg-[#2C5282] border border-[#D69E2E]" />
+                {t.optimal.high}
               </span>
             </div>
           </div>
 
           <div className="overflow-x-auto">
             <div className="min-w-[520px]">
-              <div className="grid grid-cols-7 gap-2 mb-2 text-center text-[11px] font-semibold text-[#5B4D7A] dark:text-white/60">
-                <div className="text-left pl-1">Hari / Jam</div>
+              <div className="grid grid-cols-7 gap-2 mb-2 text-center text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1]/80">
+                <div className="text-left pl-1">{t.optimal.dayTime}</div>
                 {model.heatmap[0].slots.map((s) => (
                   <div key={s.slot} className="font-mono tabular-nums">
                     {s.slot}
@@ -547,12 +516,18 @@ export function OptimalTimePage() {
               </div>
 
               <div className="space-y-2">
-                {model.heatmap.map((row) => (
+                {model.heatmap.map((row, idx) => (
                   <div
                     key={row.day}
                     className="grid grid-cols-7 gap-2 items-center"
                   >
-                    <div className="text-xs font-bold text-[#3C2F5C] dark:text-white/85 pl-1">
+                    <div
+                      className={`text-xs font-bold pl-1 ${
+                        idx === 6
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-[#1A202C] dark:text-[#F0F4F8]/90'
+                      }`}
+                    >
                       {row.day}
                     </div>
                     {row.slots.map((cell) => (
@@ -566,8 +541,8 @@ export function OptimalTimePage() {
                             status: 'Scheduled',
                           })
                         }
-                        title={`${row.day} ${cell.slot} ${tzSuffix} — Skor ${cell.score}/100 (${cell.level === 'high' ? 'Tinggi' : cell.level === 'medium' ? 'Sedang' : 'Rendah'})`}
-                        className={`relative h-10 rounded-xl border text-xs font-mono tabular-nums font-semibold transition-all duration-200 hover:scale-110 hover:-translate-y-0.5 hover:z-10 hover:shadow-[0_10px_22px_rgba(124,58,237,0.35)] ${heatmapCellStyle(
+                        title={`${row.day} ${cell.slot} ${tzSuffix} — ${cell.score}/100 (${cell.level === 'high' ? t.optimal.high : cell.level === 'medium' ? t.optimal.medium : t.optimal.low})`}
+                        className={`relative h-10 rounded-xl border text-xs font-mono tabular-nums font-semibold transition-all duration-200 hover:scale-105 hover:-translate-y-0.5 hover:z-10 hover:shadow-[0_10px_22px_rgba(44,82,130,0.3)] ${heatmapCellStyle(
                           cell.level
                         )}`}
                       >
@@ -583,57 +558,60 @@ export function OptimalTimePage() {
         </ScrollItem>
 
         {/* Hour Bucket Performance Comparison */}
-        <ScrollItem>
-        <section className={`${glassCard} p-5 sm:p-6 h-full`}>
+        <ScrollItem className="min-w-0 flex">
+        <section className={`${glassCard} p-5 sm:p-6 w-full h-full min-w-0`}>
           <div className="mb-4">
-            <h3 className="text-base font-bold text-[#140F24] dark:text-white">
-              <ScrollWords text="Perbandingan Jam Unggah" stagger={0.05} />
+            <h3 className="text-base sm:text-lg font-bold tracking-tight text-[#1A202C] dark:text-[#F0F4F8]">
+              <ScrollWords
+                key={`comp-${settings.language}`}
+                text={t.optimal.comparisonTitle}
+                stagger={0.05}
+              />
             </h3>
-            <p className="text-xs text-[#5B4D7A] dark:text-white/60 mt-0.5">
-              Estimasi engagement berdasarkan segmen waktu
+            <p className="text-xs text-[#475569] dark:text-[#CBD5E1]/80 mt-0.5">
+              {t.optimal.comparisonSub}
             </p>
           </div>
 
           <div className="space-y-3">
             {model.hourBuckets.map((bucket) => {
-              const pct = Math.min(
-                100,
-                Math.round((bucket.avgEngagement / 8.0) * 100)
-              );
+              const pct = Math.min(100, Math.max(0, bucket.activityScore));
               const isTop =
-                bucket.avgEngagement ===
-                Math.max(...model.hourBuckets.map((b) => b.avgEngagement));
+                bucket.activityScore ===
+                Math.max(...model.hourBuckets.map((b) => b.activityScore));
 
               return (
                 <div
                   key={bucket.window}
-                  className="p-3 rounded-2xl border border-purple-200/70 dark:border-white/10 bg-purple-50/70 dark:bg-white/[0.04] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[#A855F7]/65 hover:shadow-lg"
+                  className="p-3.5 rounded-2xl border border-[#2C5282]/16 dark:border-white/10 bg-[#F0F4F8]/80 dark:bg-white/[0.04] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D69E2E]/65 hover:shadow-lg"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#140F24] dark:text-white">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-xs font-bold text-[#1A202C] dark:text-[#F0F4F8]">
                       {bucket.label}
                     </span>
                     <span
-                      className={`text-xs font-mono tabular-nums font-bold ${
+                      className={`text-xs font-mono tabular-nums font-bold shrink-0 ${
                         isTop
-                          ? 'text-[#7C3AED] dark:text-[#C084FC]'
-                          : 'text-[#3C2F5C] dark:text-white/85'
+                          ? 'text-[#975A16] dark:text-[#F6C453]'
+                          : 'text-[#2C5282] dark:text-[#F0F4F8]/90'
                       }`}
                     >
-                      {bucket.avgEngagement}% ER
+                      {bucket.activityScore} {t.optimal.peakUnit}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-[#5B4D7A] dark:text-white/60 mt-0.5 font-mono tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-[#475569] dark:text-[#CBD5E1]/80 mt-1 font-mono tabular-nums">
                     <span className="inline-flex items-center gap-1">
-                      <Clock3 className="w-3 h-3" />
+                      <Clock3 className="w-3 h-3 shrink-0" />
                       {bucket.window}
                     </span>
-                    <span>Aktif: {bucket.audienceShare}</span>
+                    <span>
+                      {t.optimal.activeLabel}: {bucket.activityScore}%
+                    </span>
                   </div>
-                  <div className="mt-2 h-1.5 w-full rounded-full bg-purple-200/80 dark:bg-white/10 overflow-hidden">
+                  <div className="mt-2 h-1.5 w-full rounded-full bg-[#DCE7F3] dark:bg-white/10 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${
-                        isTop ? 'bg-[#7C3AED]' : 'bg-[#A855F7]'
+                        isTop ? 'bg-[#D69E2E]' : 'bg-[#2C5282]'
                       }`}
                       style={{ width: `${pct}%` }}
                     />

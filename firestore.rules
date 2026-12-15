@@ -1,0 +1,427 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function parentUserValid(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'providerId',
+          'role',
+          'timezone',
+          'theme',
+          'language',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'providerId',
+          'role',
+          'timezone',
+          'theme',
+          'language',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 120 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 254 &&
+        data.photoURL is string &&
+        data.photoURL.size() <= 1024 &&
+        data.providerId is string &&
+        data.providerId in ['google.com', 'microsoft.com', 'apple.com'] &&
+        data.role is string &&
+        data.role.size() >= 1 &&
+        data.role.size() <= 80 &&
+        data.timezone is string &&
+        data.timezone.size() >= 1 &&
+        data.timezone.size() <= 80 &&
+        data.theme is string &&
+        data.theme in ['light', 'dark'] &&
+        data.language is string &&
+        data.language in ['en', 'id', 'es', 'fr'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationPrefs(prefs) {
+      return prefs is map &&
+        prefs.keys().hasAll([
+          'scheduleReminder',
+          'optimalTimeAlert',
+          'revisionAlert',
+          'weeklyDigest'
+        ]) &&
+        prefs.keys().hasOnly([
+          'scheduleReminder',
+          'optimalTimeAlert',
+          'revisionAlert',
+          'weeklyDigest'
+        ]) &&
+        prefs.scheduleReminder is bool &&
+        prefs.optimalTimeAlert is bool &&
+        prefs.revisionAlert is bool &&
+        prefs.weeklyDigest is bool;
+    }
+
+    function isValidWorkspaceState(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'initialized',
+          'notificationPrefs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'initialized',
+          'notificationPrefs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.initialized is bool &&
+        isValidNotificationPrefs(data.notificationPrefs) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContentMetrics(m) {
+      return m is map &&
+        m.keys().hasAll([
+          'reach',
+          'impressions',
+          'likes',
+          'comments',
+          'shares',
+          'saves',
+          'engagementRate'
+        ]) &&
+        m.keys().hasOnly([
+          'reach',
+          'impressions',
+          'likes',
+          'comments',
+          'shares',
+          'saves',
+          'engagementRate'
+        ]) &&
+        m.reach is number && m.reach >= 0 &&
+        m.impressions is number && m.impressions >= 0 &&
+        m.likes is number && m.likes >= 0 &&
+        m.comments is number && m.comments >= 0 &&
+        m.shares is number && m.shares >= 0 &&
+        m.saves is number && m.saves >= 0 &&
+        m.engagementRate is number && m.engagementRate >= 0;
+    }
+
+    function isValidUploadedVideoMeta(v) {
+      return v is map &&
+        v.keys().hasAll(['fileName', 'mimeType', 'size', 'updatedAt']) &&
+        v.keys().hasOnly(['fileName', 'mimeType', 'size', 'updatedAt']) &&
+        v.fileName is string && v.fileName.size() >= 1 && v.fileName.size() <= 255 &&
+        v.mimeType is string && v.mimeType.size() >= 1 && v.mimeType.size() <= 120 &&
+        v.size is number && v.size >= 0 &&
+        v.updatedAt is string && v.updatedAt.size() >= 1 && v.updatedAt.size() <= 40;
+    }
+
+    function isValidContentItem(data, userId, contentId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'description',
+          'caption',
+          'date',
+          'time',
+          'platform',
+          'category',
+          'status',
+          'plannerStage',
+          'format',
+          'targetAudience',
+          'metrics',
+          'uploadedVideo',
+          'clientCreatedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'description',
+          'caption',
+          'date',
+          'time',
+          'platform',
+          'category',
+          'status',
+          'plannerStage',
+          'format',
+          'targetAudience',
+          'metrics',
+          'uploadedVideo',
+          'clientCreatedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == contentId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.caption is string && data.caption.size() <= 5000 &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.time is string && data.time.size() == 5 && data.time.matches('^[0-9]{2}:[0-9]{2}$') &&
+        data.platform is string && data.platform.size() <= 20 && data.platform in ['Instagram', 'TikTok', 'Facebook', 'LinkedIn'] &&
+        data.category is string && data.category.size() <= 40 && data.category in ['Public Relations', 'Digital Marketing', 'Edukasi', 'Komunikasi Organisasi'] &&
+        data.status is string && data.status.size() <= 30 && data.status in ['Draft', 'Scheduled', 'Published', 'Needs Revision'] &&
+        data.plannerStage is string && data.plannerStage.size() <= 30 && data.plannerStage in ['Ideas', 'In Progress', 'Ready to Publish', 'Published'] &&
+        data.format is string && data.format.size() <= 20 && data.format in ['Reels', 'Carousel', 'Story', 'Video', 'Image'] &&
+        data.targetAudience is string && data.targetAudience.size() <= 300 &&
+        isValidContentMetrics(data.metrics) &&
+        (data.uploadedVideo == null || isValidUploadedVideoMeta(data.uploadedVideo)) &&
+        data.clientCreatedAt is string && data.clientCreatedAt.size() >= 1 && data.clientCreatedAt.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationItem(data, userId, notificationId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'message',
+          'timeLabel',
+          'read',
+          'link',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'message',
+          'timeLabel',
+          'read',
+          'link',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == notificationId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+        data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 60 &&
+        data.read is bool &&
+        data.link is string && data.link.size() >= 1 && data.link.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'photoURL',
+          'providerId',
+          'role',
+          'timezone',
+          'theme',
+          'language',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /workspace/{stateId} {
+        allow get: if isValidId(userId) &&
+          stateId == 'state' &&
+          isOwner(userId) &&
+          parentUserValid(userId);
+        allow list: if isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          stateId == 'state' &&
+          isOwner(userId) &&
+          isValidWorkspaceState(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserValid(userId);
+        allow update: if isValidId(userId) &&
+          stateId == 'state' &&
+          isOwner(userId) &&
+          isValidWorkspaceState(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'initialized',
+            'notificationPrefs',
+            'updatedAt'
+          ]) &&
+          parentUserValid(userId);
+        allow delete: if isValidId(userId) &&
+          stateId == 'state' &&
+          isOwner(userId) &&
+          parentUserValid(userId);
+      }
+
+      match /contents/{contentId} {
+        allow get: if isValidId(userId) &&
+          isValidId(contentId) &&
+          isOwner(userId) &&
+          parentUserValid(userId);
+        allow list: if isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(contentId) &&
+          isOwner(userId) &&
+          isValidContentItem(incoming(), userId, contentId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserValid(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(contentId) &&
+          isOwner(userId) &&
+          isValidContentItem(incoming(), userId, contentId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().clientCreatedAt == existing().clientCreatedAt &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'description',
+              'caption',
+              'date',
+              'time',
+              'platform',
+              'category',
+              'status',
+              'plannerStage',
+              'format',
+              'targetAudience',
+              'metrics',
+              'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'uploadedVideo',
+              'status',
+              'plannerStage',
+              'metrics',
+              'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'uploadedVideo',
+              'updatedAt'
+            ])
+          ) &&
+          parentUserValid(userId);
+        allow delete: if isValidId(userId) &&
+          isValidId(contentId) &&
+          isOwner(userId) &&
+          parentUserValid(userId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) &&
+          isValidId(notificationId) &&
+          isOwner(userId) &&
+          parentUserValid(userId);
+        allow list: if isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(notificationId) &&
+          isOwner(userId) &&
+          isValidNotificationItem(incoming(), userId, notificationId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserValid(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(notificationId) &&
+          isOwner(userId) &&
+          isValidNotificationItem(incoming(), userId, notificationId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'read',
+            'updatedAt'
+          ]) &&
+          parentUserValid(userId);
+        allow delete: if isValidId(userId) &&
+          isValidId(notificationId) &&
+          isOwner(userId) &&
+          parentUserValid(userId);
+      }
+    }
+  }
+}

@@ -12,7 +12,7 @@ export function ScrollWords({
   text,
   className = '',
   delay = 0,
-  stagger = 0.055,
+  stagger = 0.05,
 }: ScrollWordsProps) {
   const words = text.trim().split(/\s+/);
 
@@ -20,7 +20,7 @@ export function ScrollWords({
     <motion.span
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, amount: 0.1 }}
+      viewport={{ once: true, amount: 0.05, margin: '0px 0px -20px 0px' }}
       variants={{
         hidden: {},
         visible: {
@@ -36,13 +36,13 @@ export function ScrollWords({
         <React.Fragment key={`${word}-${index}`}>
           <motion.span
             variants={{
-              hidden: { opacity: 0, y: 14 },
+              hidden: { opacity: 0, y: 12 },
               visible: {
                 opacity: 1,
                 y: 0,
                 transition: {
-                  duration: 0.36,
-                  ease: [0.22, 1, 0.36, 1],
+                  duration: 0.46,
+                  ease: [0.16, 1, 0.3, 1],
                 },
               },
             }}
@@ -67,14 +67,14 @@ interface ScrollStaggerProps {
 export function ScrollStagger({
   children,
   className = '',
-  stagger = 0.08,
+  stagger = 0.075,
   delay = 0,
 }: ScrollStaggerProps) {
   return (
     <motion.div
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, amount: 0.08 }}
+      viewport={{ once: true, amount: 0.05, margin: '0px 0px -24px 0px' }}
       variants={{
         hidden: {},
         visible: {
@@ -84,7 +84,7 @@ export function ScrollStagger({
           },
         },
       }}
-      className={className}
+      className={`min-w-0 ${className}`}
     >
       {children}
     </motion.div>
@@ -100,18 +100,18 @@ export function ScrollItem({ children, className = '' }: ScrollItemProps) {
   return (
     <motion.div
       variants={{
-        hidden: { opacity: 0, y: 20, scale: 0.985 },
+        hidden: { opacity: 0, y: 18, scale: 0.985 },
         visible: {
           opacity: 1,
           y: 0,
           scale: 1,
           transition: {
-            duration: 0.4,
-            ease: [0.22, 1, 0.36, 1],
+            duration: 0.52,
+            ease: [0.16, 1, 0.3, 1],
           },
         },
       }}
-      className={className}
+      className={`min-w-0 ${className}`}
     >
       {children}
     </motion.div>
@@ -131,15 +131,15 @@ export function ScrollSection({
 }: ScrollSectionProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.08 }}
+      viewport={{ once: true, amount: 0.05, margin: '0px 0px -24px 0px' }}
       transition={{
-        duration: 0.42,
+        duration: 0.54,
         delay,
-        ease: [0.22, 1, 0.36, 1],
+        ease: [0.16, 1, 0.3, 1],
       }}
-      className={className}
+      className={`min-w-0 ${className}`}
     >
       {children}
     </motion.div>

@@ -9,6 +9,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { usePostwise } from '../context/PostwiseContext';
+import { fmt } from '../i18n/translations';
 import {
   ScrollItem,
   ScrollStagger,
@@ -26,28 +27,22 @@ import {
   STATUS_STYLES,
 } from '../utils/formatters';
 
-const STAGES: Array<{
-  id: PlannerStage;
-  title: string;
-  subtitle: string;
-}> = [
-  { id: 'Ideas', title: 'Ideas', subtitle: 'Konsep & riset topik' },
-  {
-    id: 'In Progress',
-    title: 'In Progress',
-    subtitle: 'Penyusunan & revisi',
-  },
-  {
-    id: 'Ready to Publish',
-    title: 'Ready to Publish',
-    subtitle: 'Siap tayang terjadwal',
-  },
-  { id: 'Published', title: 'Published', subtitle: 'Sudah dipublikasikan' },
+const STAGE_ORDER: PlannerStage[] = [
+  'Ideas',
+  'In Progress',
+  'Ready to Publish',
+  'Published',
 ];
 
 export function PlannerPage() {
-  const { contents, openCreateModal, openEditModal, movePlannerStage } =
-    usePostwise();
+  const {
+    contents,
+    settings,
+    t,
+    openCreateModal,
+    openEditModal,
+    movePlannerStage,
+  } = usePostwise();
 
   const [categoryFilter, setCategoryFilter] = useState<ContentCategory | 'All'>(
     'All'
@@ -87,10 +82,10 @@ export function PlannerPage() {
   };
 
   const selectClass =
-    'rounded-xl border border-purple-200/80 dark:border-white/15 bg-white/80 dark:bg-[#0B0914]/80 px-3 py-2 text-xs font-medium text-[#140F24] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/40';
+    'h-9 rounded-xl border border-[#2C5282]/22 dark:border-white/15 bg-[#F0F4F8]/70 dark:bg-[#141A24]/90 px-3 text-xs font-medium text-[#1A202C] dark:text-[#F0F4F8] focus:outline-none focus:ring-2 focus:ring-[#2C5282]/35';
 
   const glassCard =
-    'rounded-3xl bg-white/80 dark:bg-[#120F1D]/72 backdrop-blur-xl border border-purple-200/70 dark:border-white/10 shadow-sm dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-[#A855F7]/65 dark:hover:border-[#C084FC]/50 hover:shadow-[0_18px_42px_-8px_rgba(124,58,237,0.24)]';
+    'rounded-3xl bg-white/85 dark:bg-[#1A202C]/78 backdrop-blur-xl border border-[#2C5282]/16 dark:border-white/10 shadow-sm dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-[#D69E2E]/65 dark:hover:border-[#D69E2E]/55 hover:shadow-[0_18px_42px_-8px_rgba(44,82,130,0.2)]';
 
   return (
     <AnimatePresence mode="wait">
@@ -104,7 +99,7 @@ export function PlannerPage() {
           className={`min-h-[440px] ${glassCard} flex flex-col items-center justify-center p-8`}
         >
           <div className="relative w-48 h-36 flex items-center justify-center">
-            <div className="absolute inset-4 rounded-full bg-[#7C3AED]/25 dark:bg-[#A855F7]/20 blur-2xl" />
+            <div className="absolute inset-4 rounded-full bg-[#2C5282]/20 dark:bg-[#D69E2E]/20 blur-2xl" />
             <svg
               viewBox="0 0 180 140"
               className="relative z-10 w-full h-full overflow-visible"
@@ -117,20 +112,20 @@ export function PlannerPage() {
                 width="124"
                 height="78"
                 rx="8"
-                className="fill-[#6D28D9] dark:fill-[#4C1D95]"
+                className="fill-[#2C5282] dark:fill-[#1E3A5F]"
               />
 
               {/* Left Page */}
               <path
                 d="M 27 42 Q 56 38 84 46 L 84 118 Q 56 112 27 116 Z"
-                className="fill-white dark:fill-[#1F1833] stroke-purple-200 dark:stroke-white/20"
+                className="fill-white dark:fill-[#1A202C] stroke-[#2C5282]/25 dark:stroke-white/20"
                 strokeWidth="1.5"
               />
 
               {/* Right Page */}
               <path
                 d="M 141 42 Q 112 38 84 46 L 84 118 Q 112 112 141 116 Z"
-                className="fill-purple-50 dark:fill-[#261E3F] stroke-purple-200 dark:stroke-white/20"
+                className="fill-[#F0F4F8] dark:fill-[#232B3B] stroke-[#2C5282]/25 dark:stroke-white/20"
                 strokeWidth="1.5"
               />
 
@@ -140,7 +135,7 @@ export function PlannerPage() {
                 y1="46"
                 x2="84"
                 y2="118"
-                className="stroke-purple-300 dark:stroke-white/25"
+                className="stroke-[#2C5282]/35 dark:stroke-white/25"
                 strokeWidth="1.5"
               />
 
@@ -152,7 +147,7 @@ export function PlannerPage() {
                     y1={yPos}
                     x2="76"
                     y2={yPos}
-                    className="stroke-purple-200/70 dark:stroke-white/10"
+                    className="stroke-[#2C5282]/20 dark:stroke-white/10"
                     strokeWidth="1"
                   />
                   <line
@@ -160,7 +155,7 @@ export function PlannerPage() {
                     y1={yPos}
                     x2="134"
                     y2={yPos}
-                    className="stroke-purple-200/70 dark:stroke-white/10"
+                    className="stroke-[#2C5282]/20 dark:stroke-white/10"
                     strokeWidth="1"
                   />
                 </g>
@@ -172,7 +167,7 @@ export function PlannerPage() {
                 fill="none"
                 strokeWidth="2.2"
                 strokeLinecap="round"
-                className="stroke-[#7C3AED] dark:stroke-[#C084FC]"
+                className="stroke-[#2C5282] dark:stroke-[#63B3ED]"
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1 }}
                 transition={{ duration: 0.25, ease: 'easeOut' }}
@@ -182,7 +177,7 @@ export function PlannerPage() {
                 fill="none"
                 strokeWidth="2.2"
                 strokeLinecap="round"
-                className="stroke-[#A855F7] dark:stroke-[#DDD6FE]"
+                className="stroke-[#D69E2E] dark:stroke-[#F6C453]"
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1 }}
                 transition={{ delay: 0.2, duration: 0.24, ease: 'easeOut' }}
@@ -192,7 +187,7 @@ export function PlannerPage() {
                 fill="none"
                 strokeWidth="2.2"
                 strokeLinecap="round"
-                className="stroke-[#7C3AED] dark:stroke-[#C084FC]"
+                className="stroke-[#2C5282] dark:stroke-[#63B3ED]"
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1 }}
                 transition={{ delay: 0.38, duration: 0.24, ease: 'easeOut' }}
@@ -202,7 +197,7 @@ export function PlannerPage() {
                 fill="none"
                 strokeWidth="2"
                 strokeLinecap="round"
-                className="stroke-[#5B21B6] dark:stroke-[#E9D5FF]"
+                className="stroke-[#1A202C] dark:stroke-[#F0F4F8]"
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1 }}
                 transition={{ delay: 0.54, duration: 0.2, ease: 'easeOut' }}
@@ -224,27 +219,27 @@ export function PlannerPage() {
                 {/* Pen Nib */}
                 <polygon
                   points="0,0 4,-10 9,-5"
-                  className="fill-[#140F24] dark:fill-white"
+                  className="fill-[#1A202C] dark:fill-[#F0F4F8]"
                 />
                 {/* Pen Barrel */}
                 <polygon
                   points="4,-10 9,-5 34,-30 29,-35"
-                  className="fill-[#7C3AED] dark:fill-[#C084FC]"
+                  className="fill-[#2C5282] dark:fill-[#63B3ED]"
                 />
                 {/* Pen Clip / Cap Accent */}
                 <polygon
                   points="29,-35 34,-30 40,-36 35,-41"
-                  className="fill-[#A855F7] dark:fill-[#DDD6FE]"
+                  className="fill-[#D69E2E] dark:fill-[#F6C453]"
                 />
               </motion.g>
             </svg>
           </div>
 
-          <p className="mt-4 text-sm font-semibold tracking-wide text-[#140F24] dark:text-white">
-            Menyiapkan Content Planner...
+          <p className="mt-4 text-sm font-semibold tracking-wide text-[#1A202C] dark:text-[#F0F4F8]">
+            {t.planner.loadingTitle}
           </p>
-          <p className="mt-1 text-xs text-[#5B4D7A] dark:text-white/55">
-            Menyusun ide, konsep, dan alur produksi konten
+          <p className="mt-1 text-xs text-[#4A5568] dark:text-[#F0F4F8]/60">
+            {t.planner.loadingSub}
           </p>
         </motion.div>
       ) : (
@@ -256,27 +251,29 @@ export function PlannerPage() {
           className="space-y-5"
         >
       {/* Header Controls */}
-      <div className="rounded-3xl bg-white/80 dark:bg-[#120F1D]/72 backdrop-blur-xl border border-purple-200/70 dark:border-white/10 shadow-sm dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#A855F7]/60 hover:shadow-[0_16px_38px_rgba(124,58,237,0.2)]">
-        <div>
-          <h2 className="text-lg font-bold text-[#140F24] dark:text-white">
-            <ScrollWords text="Content Planner Kanban" />
+      <div className="rounded-3xl bg-white/85 dark:bg-[#1A202C]/78 backdrop-blur-xl border border-[#2C5282]/16 dark:border-white/10 shadow-sm dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#D69E2E]/60 hover:shadow-[0_16px_38px_rgba(44,82,130,0.18)]">
+        <div className="min-w-0">
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#1A202C] dark:text-[#F0F4F8]">
+            <ScrollWords
+              key={`planner-${settings.language}`}
+              text={t.planner.title}
+            />
           </h2>
-          <p className="text-xs text-[#5B4D7A] dark:text-white/60 mt-0.5">
-            Seret kartu atau gunakan panah untuk memindahkan progres konten
-            antarkolom.
+          <p className="text-xs sm:text-sm text-[#475569] dark:text-[#CBD5E1]/80 mt-0.5">
+            {t.planner.subtitle}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
           <select
             value={categoryFilter}
             onChange={(e) =>
               setCategoryFilter(e.target.value as ContentCategory | 'All')
             }
-            aria-label="Filter kategori"
-            className={selectClass}
+            aria-label={t.planner.allCategories}
+            className={`${selectClass} w-full sm:w-auto`}
           >
-            <option value="All">Semua Kategori</option>
+            <option value="All">{t.planner.allCategories}</option>
             <option value="Public Relations">Public Relations</option>
             <option value="Digital Marketing">Digital Marketing</option>
             <option value="Edukasi">Edukasi</option>
@@ -288,10 +285,10 @@ export function PlannerPage() {
             onChange={(e) =>
               setFormatFilter(e.target.value as ContentFormat | 'All')
             }
-            aria-label="Filter format"
-            className={selectClass}
+            aria-label={t.planner.allFormats}
+            className={`${selectClass} w-full sm:w-auto`}
           >
-            <option value="All">Semua Format</option>
+            <option value="All">{t.planner.allFormats}</option>
             <option value="Reels">Reels</option>
             <option value="Carousel">Carousel</option>
             <option value="Story">Story</option>
@@ -304,10 +301,10 @@ export function PlannerPage() {
             onClick={() =>
               openCreateModal({ status: 'Draft', plannerStage: 'Ideas' })
             }
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs sm:text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.04] hover:shadow-[0_10px_24px_rgba(124,58,237,0.42)] whitespace-nowrap shadow-sm shadow-purple-950/30"
+            className="col-span-2 sm:col-span-1 w-full sm:w-auto h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#D69E2E] hover:bg-[#B7791F] text-[#1A202C] text-xs sm:text-sm font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(214,158,46,0.35)] whitespace-nowrap shadow-sm shrink-0"
           >
-            <Plus className="w-4 h-4" />
-            Tambah Ide Konten
+            <Plus className="w-4 h-4 shrink-0" />
+            {t.planner.addIdea}
           </button>
         </div>
       </div>
@@ -317,40 +314,41 @@ export function PlannerPage() {
         className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start"
         stagger={0.09}
       >
-        {STAGES.map((stage, stageIdx) => {
+        {STAGE_ORDER.map((stageId, stageIdx) => {
+          const stageMeta = t.planner.stages[stageId];
           const stageItems = filteredContents.filter(
-            (c) => c.plannerStage === stage.id
+            (c) => c.plannerStage === stageId
           );
-          const isOver = dragOverStage === stage.id;
+          const isOver = dragOverStage === stageId;
 
           return (
-            <ScrollItem key={stage.id}>
+            <ScrollItem key={stageId} className="min-w-0">
               <div
                 onDragOver={(e) => {
                 e.preventDefault();
-                setDragOverStage(stage.id);
+                setDragOverStage(stageId);
               }}
               onDragLeave={() => setDragOverStage(null)}
-              onDrop={() => handleDrop(stage.id)}
-              className={`rounded-3xl border p-3.5 backdrop-blur-lg transition-all duration-300 min-h-[420px] hover:border-[#A855F7]/55 hover:shadow-[0_16px_38px_rgba(124,58,237,0.18)] ${
+              onDrop={() => handleDrop(stageId)}
+              className={`rounded-3xl border p-3.5 backdrop-blur-lg transition-all duration-300 min-h-[220px] xl:min-h-[420px] min-w-0 hover:border-[#D69E2E]/60 hover:shadow-[0_16px_38px_rgba(44,82,130,0.16)] ${
                 isOver
-                  ? 'bg-purple-100/80 dark:bg-[#7C3AED]/20 border-[#7C3AED]'
-                  : 'bg-purple-50/60 dark:bg-[#120F1D]/55 border-purple-200/70 dark:border-white/10'
+                  ? 'bg-[#2C5282]/15 dark:bg-[#2C5282]/30 border-[#2C5282]'
+                  : 'bg-[#E6EEF6]/70 dark:bg-[#1A202C]/65 border-[#2C5282]/16 dark:border-white/10'
               }`}
             >
               {/* Column Header */}
-              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-purple-200/70 dark:border-white/10">
-                <div>
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#2C5282]/14 dark:border-white/10">
+                <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-[#140F24] dark:text-white">
-                      {stage.title}
+                    <h3 className="text-sm font-bold tracking-tight text-[#1A202C] dark:text-[#F0F4F8] truncate">
+                      {stageMeta.title}
                     </h3>
-                    <span className="text-xs font-mono tabular-nums font-bold text-[#7C3AED] dark:text-[#C084FC]">
+                    <span className="px-2 py-0.5 rounded-md bg-[#2C5282]/10 dark:bg-white/10 text-xs font-mono tabular-nums font-bold text-[#2C5282] dark:text-[#F6C453] shrink-0">
                       {stageItems.length}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#5B4D7A] dark:text-white/55">
-                    {stage.subtitle}
+                  <p className="text-[11px] text-[#475569] dark:text-[#CBD5E1]/80 mt-0.5">
+                    {stageMeta.subtitle}
                   </p>
                 </div>
 
@@ -358,23 +356,35 @@ export function PlannerPage() {
                   type="button"
                   onClick={() =>
                     openCreateModal({
-                      plannerStage: stage.id,
-                      status: mapStageToStatus(stage.id),
+                      plannerStage: stageId,
+                      status: mapStageToStatus(stageId),
                     })
                   }
-                  className="p-1.5 rounded-lg text-[#7C3AED] dark:text-[#C084FC] hover:bg-white dark:hover:bg-white/10 transition-colors"
-                  aria-label={`Tambah konten di kolom ${stage.title}`}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-[#2C5282] dark:text-[#F6C453] hover:bg-white dark:hover:bg-white/10 transition-colors shrink-0"
+                  aria-label={`${t.nav.createContent} (${stageMeta.title})`}
                 >
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Cards */}
-              <div className="space-y-3 max-h-[640px] overflow-y-auto pr-0.5">
+              <div className="space-y-3 xl:max-h-[680px] xl:overflow-y-auto pr-0.5">
                 {stageItems.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-[#7B6D9E] dark:text-white/45">
-                    Belum ada konten di kolom {stage.title}.
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openCreateModal({
+                        plannerStage: stageId,
+                        status: mapStageToStatus(stageId),
+                      })
+                    }
+                    className="w-full py-10 px-3 rounded-2xl border border-dashed border-[#2C5282]/22 dark:border-white/14 text-center text-xs text-[#475569] dark:text-[#F0F4F8]/55 hover:border-[#D69E2E]/70 hover:text-[#2C5282] dark:hover:text-[#F6C453] hover:bg-white/65 dark:hover:bg-white/[0.04] transition-all space-y-1.5"
+                  >
+                    <Plus className="w-4 h-4 mx-auto opacity-75" />
+                    <div>
+                      {fmt(t.planner.emptyStage, { stage: stageMeta.title })}
+                    </div>
+                  </button>
                 ) : (
                   stageItems.map((item) => {
                     const pMeta = PLATFORM_META[item.platform];
@@ -388,9 +398,9 @@ export function PlannerPage() {
                           setDraggedId(null);
                           setDragOverStage(null);
                         }}
-                        className="rounded-2xl bg-white/85 dark:bg-[#191429]/80 backdrop-blur-md border border-purple-200/70 dark:border-white/10 p-3.5 space-y-2.5 cursor-grab active:cursor-grabbing hover:border-[#A855F7]/75 hover:-translate-y-1 hover:scale-[1.02] hover:shadow-[0_14px_30px_rgba(124,58,237,0.24)] transition-all duration-200 shadow-xs"
+                        className="rounded-2xl bg-white/90 dark:bg-[#232B3B]/85 backdrop-blur-md border border-[#2C5282]/16 dark:border-white/10 p-3.5 space-y-2.5 cursor-grab active:cursor-grabbing hover:border-[#D69E2E]/75 hover:-translate-y-1 hover:scale-[1.02] hover:shadow-[0_14px_30px_rgba(44,82,130,0.2)] transition-all duration-200 shadow-xs min-w-0"
                       >
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                           <span className={`font-semibold ${pMeta.text}`}>
                             {item.platform} · {item.format}
                           </span>
@@ -401,33 +411,33 @@ export function PlannerPage() {
 
                         <h4
                           onClick={() => openEditModal(item)}
-                          className="text-sm font-bold text-[#140F24] dark:text-white leading-snug cursor-pointer hover:text-[#7C3AED] dark:hover:text-[#C084FC] transition-colors"
+                          className="text-sm font-bold text-[#1A202C] dark:text-[#F0F4F8] leading-snug break-words cursor-pointer hover:text-[#2C5282] dark:hover:text-[#F6C453] transition-colors"
                         >
                           {item.title}
                         </h4>
 
                         {item.description && (
-                          <p className="text-xs text-[#4A3D6B] dark:text-white/65 line-clamp-2 leading-relaxed">
+                          <p className="text-xs text-[#475569] dark:text-[#CBD5E1]/80 line-clamp-2 leading-relaxed break-words">
                             {item.description}
                           </p>
                         )}
 
-                        <div className="space-y-1 pt-1 text-[11px] text-[#5B4D7A] dark:text-white/55">
-                          <div className="flex items-center gap-1.5 truncate">
-                            <Layers className="w-3.5 h-3.5 shrink-0 text-[#A855F7]" />
+                        <div className="space-y-1 pt-1 text-[11px] text-[#475569] dark:text-[#CBD5E1]/80">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Layers className="w-3.5 h-3.5 shrink-0 text-[#2C5282] dark:text-[#63B3ED]" />
                             <span className="truncate">{item.category}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 truncate">
-                            <Users className="w-3.5 h-3.5 shrink-0 text-[#A855F7]" />
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Users className="w-3.5 h-3.5 shrink-0 text-[#D69E2E] dark:text-[#F6C453]" />
                             <span className="truncate">
                               {item.targetAudience}
                             </span>
                           </div>
                         </div>
 
-                        <div className="pt-2 border-t border-purple-100 dark:border-white/10 flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-mono tabular-nums text-[#7B6D9E] dark:text-white/45">
-                            {formatDisplayDate(item.date)}
+                        <div className="pt-2 border-t border-[#2C5282]/12 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-mono tabular-nums text-[#475569] dark:text-[#CBD5E1]/75">
+                            {formatDisplayDate(item.date, settings.language)}
                           </span>
 
                           <div className="flex items-center gap-1">
@@ -437,28 +447,44 @@ export function PlannerPage() {
                                 onClick={() =>
                                   movePlannerStage(
                                     item.id,
-                                    STAGES[stageIdx - 1].id
+                                    STAGE_ORDER[stageIdx - 1]
                                   )
                                 }
-                                className="p-1.5 rounded-lg text-[#4A3D6B] dark:text-white/70 hover:bg-purple-50 dark:hover:bg-white/10"
-                                title={`Pindah ke ${STAGES[stageIdx - 1].title}`}
-                                aria-label={`Pindah ke ${STAGES[stageIdx - 1].title}`}
+                                className="w-8 h-8 flex items-center justify-center rounded-lg text-[#475569] dark:text-[#CBD5E1]/80 hover:bg-[#F0F4F8] dark:hover:bg-white/10 transition-colors"
+                                title={fmt(t.planner.moveTo, {
+                                  stage:
+                                    t.planner.stages[STAGE_ORDER[stageIdx - 1]]
+                                      .title,
+                                })}
+                                aria-label={fmt(t.planner.moveTo, {
+                                  stage:
+                                    t.planner.stages[STAGE_ORDER[stageIdx - 1]]
+                                      .title,
+                                })}
                               >
                                 <ArrowLeft className="w-3.5 h-3.5" />
                               </button>
                             )}
-                            {stageIdx < STAGES.length - 1 && (
+                            {stageIdx < STAGE_ORDER.length - 1 && (
                               <button
                                 type="button"
                                 onClick={() =>
                                   movePlannerStage(
                                     item.id,
-                                    STAGES[stageIdx + 1].id
+                                    STAGE_ORDER[stageIdx + 1]
                                   )
                                 }
-                                className="p-1.5 rounded-lg text-[#4A3D6B] dark:text-white/70 hover:bg-purple-50 dark:hover:bg-white/10"
-                                title={`Pindah ke ${STAGES[stageIdx + 1].title}`}
-                                aria-label={`Pindah ke ${STAGES[stageIdx + 1].title}`}
+                                className="w-8 h-8 flex items-center justify-center rounded-lg text-[#475569] dark:text-[#CBD5E1]/80 hover:bg-[#F0F4F8] dark:hover:bg-white/10 transition-colors"
+                                title={fmt(t.planner.moveTo, {
+                                  stage:
+                                    t.planner.stages[STAGE_ORDER[stageIdx + 1]]
+                                      .title,
+                                })}
+                                aria-label={fmt(t.planner.moveTo, {
+                                  stage:
+                                    t.planner.stages[STAGE_ORDER[stageIdx + 1]]
+                                      .title,
+                                })}
                               >
                                 <ArrowRight className="w-3.5 h-3.5" />
                               </button>
@@ -466,8 +492,8 @@ export function PlannerPage() {
                             <button
                               type="button"
                               onClick={() => openEditModal(item)}
-                              className="p-1.5 rounded-lg text-[#7C3AED] dark:text-[#C084FC] hover:bg-purple-50 dark:hover:bg-white/10"
-                              aria-label="Edit konten"
+                              className="w-8 h-8 flex items-center justify-center rounded-lg text-[#2C5282] dark:text-[#F6C453] hover:bg-[#F0F4F8] dark:hover:bg-white/10 transition-colors"
+                              aria-label={t.modal.editTitle}
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>

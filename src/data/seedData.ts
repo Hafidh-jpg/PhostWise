@@ -9,11 +9,12 @@ export const DEFAULT_AVATAR_URL =
   '/src/assets/images/avatar_hafidh_1795577562909.jpg';
 
 export const DEFAULT_SETTINGS: UserSettings = {
-  name: 'Hafidh',
+  name: 'User',
   role: 'Social Media & PR Lead',
   avatarUrl: DEFAULT_AVATAR_URL,
   timezone: 'Asia/Jakarta',
   theme: 'light',
+  language: 'en',
   notifications: {
     scheduleReminder: true,
     optimalTimeAlert: true,
@@ -39,16 +40,16 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
       'Draft "Infografis Laporan Keberlanjutan Q4" ditandai Needs Revision untuk penyesuaian kutipan direksi.',
     timeLabel: '2 jam lalu',
     read: false,
-    link: '/calendar',
+    link: '/dashboard',
   },
   {
     id: 'notif-3',
     title: 'Publikasi Berhasil',
     message:
-      'Reels "Di Balik Layar Town Hall Internal" mencapai 18.4K reach dalam 24 jam pertama.',
+      'Konten "Di Balik Layar Persiapan Town Hall Q4" kini tersedia di Content Gallery dan siap ditambahkan video pratinjau.',
     timeLabel: 'Kemarin',
     read: true,
-    link: '/analytics',
+    link: '/gallery',
   },
 ];
 
@@ -74,8 +75,8 @@ export const SEED_CONTENTS: ContentItem[] = [
   },
   {
     id: 'pw-02',
-    title: '3 Langkah Menangani Krisis Komunikasi di Media Sosial',
-    description: 'Panduan cepat tim PR dalam merespons isu publik dalam 60 menit pertama.',
+    title: '3 Langkah Menjaga Reputasi Brand di Media Sosial',
+    description: 'Panduan cepat tim PR dalam merespons pertanyaan publik secara akurat dan responsif.',
     caption:
       'Saat isu berkembang cepat, kecepatan tanpa akurasi justru memperkeruh keadaan. Ini kerangka 3 langkah Golden Hour yang dipakai tim komunikasi organisasi kami.',
     date: '2026-11-03',
@@ -485,7 +486,7 @@ export const SEED_CONTENTS: ContentItem[] = [
   {
     id: 'pw-26',
     title: 'Video Recap: Forum Komunikasi Organisasi Nusantara',
-    description: 'Highlight pembicara utama dan kutipan strategi komunikasi krisis 2027.',
+    description: 'Highlight pembicara utama dan kutipan strategi komunikasi korporat 2027.',
     caption:
       'Tiga wawasan kunci dari panggung Forum Komunikasi Organisasi hari ini: kejelasan pesan, empati pemimpin, dan kecepatan verifikasi.',
     date: '2026-11-25',
