@@ -17,7 +17,11 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
 export type AuthProviderType = 'google' | 'microsoft' | 'apple';
-export type SupportedProviderId = 'google.com' | 'microsoft.com' | 'apple.com';
+export type SupportedProviderId =
+  | 'google.com'
+  | 'microsoft.com'
+  | 'apple.com'
+  | 'password';
 
 export interface UserProfileDoc {
   uid: string;

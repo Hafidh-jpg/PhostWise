@@ -51,6 +51,11 @@ import {
   updateContentVideoInCloud,
   updateNotificationPrefsInCloud,
 } from '../utils/firestoreSync';
+import {
+  deleteDriveFileByContent,
+  fetchWorkspaceData,
+  saveWorkspaceData,
+} from '../utils/cloudClient';
 import { useAuth } from './AuthContext';
 
 const STORAGE_KEYS = {
@@ -163,13 +168,14 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
   settingsRef.current = settings;
   notificationsRef.current = notifications;
 
+  const cloudMode = user?.authType ?? null;
   const cloudUid =
     authReady &&
     user &&
     profile &&
     profile.uid === user.uid &&
-    Boolean(user.email) &&
-    Boolean(user.emailVerified)
+    (user.authType === 'workspace' ||
+      (Boolean(user.email) && Boolean(user.emailVerified)))
       ? user.uid
       : null;
 
@@ -205,7 +211,7 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user?.uid, profile]);
 
-  // Clear stale guest demo items as soon as a user signs in (before profile/Firestore settles)
+  // Clear stale guest demo items as soon as a user signs in (before profile/cloud settles)
   useEffect(() => {
     if (!authReady) return;
     if (user && !cloudUid) {
@@ -214,9 +220,9 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
     }
   }, [authReady, user, cloudUid]);
 
-  // Bootstrap and live-sync workspace progress with Firestore when signed in
+  // Bootstrap and live-sync workspace progress with Firestore or Cloud Workspace server
   useEffect(() => {
-    if (!cloudUid) {
+    if (!cloudUid || !cloudMode) {
       setCloudSynced(false);
       setCloudSyncing(false);
       if (prevCloudUidRef.current) {
@@ -246,6 +252,36 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
     setCloudSynced(false);
     setContents([]);
     setNotifications([]);
+
+    if (cloudMode === 'workspace') {
+      void (async () => {
+        try {
+          const data = await fetchWorkspaceData();
+          if (!active) return;
+          setContents(Array.isArray(data.contents) ? data.contents : []);
+          setNotifications(
+            Array.isArray(data.notifications) ? data.notifications : []
+          );
+          setSettings((prev) => ({
+            ...prev,
+            notifications: sanitizeNotificationPrefs(
+              data.notificationPrefs ?? prev.notifications
+            ),
+          }));
+          setCloudSynced(true);
+          setCloudSyncing(false);
+        } catch (err) {
+          console.error('Failed to sync workspace from server:', err);
+          if (active) {
+            setCloudSyncing(false);
+          }
+        }
+      })();
+
+      return () => {
+        active = false;
+      };
+    }
 
     void (async () => {
       try {
@@ -347,7 +383,7 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
       unsubNotifs?.();
       unsubState?.();
     };
-  }, [cloudUid]);
+  }, [cloudMode, cloudUid, user]);
 
   // Persist guest contents to localStorage only when signed out
   useEffect(() => {
@@ -389,6 +425,21 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, [notifications, cloudUid, user, authReady]);
+
+  const persistWorkspaceSnapshot = (
+    nextContents: ContentItem[],
+    nextNotifications: NotificationItem[],
+    nextPrefs: NotificationPreferences
+  ) => {
+    if (!cloudUid || cloudMode !== 'workspace') return;
+    void saveWorkspaceData({
+      contents: nextContents,
+      notifications: nextNotifications,
+      notificationPrefs: nextPrefs,
+    }).catch((err) => {
+      console.error('Failed to persist workspace to server:', err);
+    });
+  };
 
   const openCreateModal = (prefill?: Partial<ContentItem>) => {
     setModalState({
@@ -461,10 +512,20 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
       link: '/dashboard',
     };
 
-    setContents((prev) => [newItem, ...prev]);
-    setNotifications((prev) => [newNotif, ...prev.slice(0, 9)]);
+    const nextContents = [newItem, ...contentsRef.current];
+    const nextNotifs = [newNotif, ...notificationsRef.current.slice(0, 9)];
+    contentsRef.current = nextContents;
+    notificationsRef.current = nextNotifs;
+    setContents(nextContents);
+    setNotifications(nextNotifs);
 
-    if (cloudUid) {
+    if (cloudUid && cloudMode === 'workspace') {
+      persistWorkspaceSnapshot(
+        nextContents,
+        nextNotifs,
+        settingsRef.current.notifications
+      );
+    } else if (cloudUid && cloudMode === 'firebase') {
       const createPromise = saveNewContentToCloud(
         cloudUid,
         newItem,
@@ -484,78 +545,70 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
 
   const updateContent = (id: string, patch: Partial<ContentItem>) => {
     let updatedItem: ContentItem | null = null;
-    setContents((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const nextStatus = patch.status ?? item.status;
-        const nextStage =
-          patch.plannerStage ??
-          (patch.status ? mapStatusToStage(nextStatus) : item.plannerStage);
-        const nextMetrics =
-          nextStatus === 'Published' && item.metrics.reach === 0
-            ? {
-                reach: 10500,
-                impressions: 13800,
-                likes: 540,
-                comments: 42,
-                shares: 65,
-                saves: 138,
-                engagementRate: 5.8,
-              }
-            : patch.metrics ?? item.metrics;
-        updatedItem = {
-          ...item,
-          ...patch,
-          status: nextStatus,
-          plannerStage: nextStage,
-          metrics: nextMetrics,
-        };
-        return updatedItem;
-      })
-    );
+    const nextContents = contentsRef.current.map((item) => {
+      if (item.id !== id) return item;
+      const nextStatus = patch.status ?? item.status;
+      const nextStage =
+        patch.plannerStage ??
+        (patch.status ? mapStatusToStage(nextStatus) : item.plannerStage);
+      const nextMetrics =
+        nextStatus === 'Published' && item.metrics.reach === 0
+          ? {
+              reach: 10500,
+              impressions: 13800,
+              likes: 540,
+              comments: 42,
+              shares: 65,
+              saves: 138,
+              engagementRate: 5.8,
+            }
+          : patch.metrics ?? item.metrics;
+      updatedItem = {
+        ...item,
+        ...patch,
+        status: nextStatus,
+        plannerStage: nextStage,
+        metrics: nextMetrics,
+      };
+      return updatedItem;
+    });
 
-    if (cloudUid) {
-      const existing = contentsRef.current.find((c) => c.id === id);
-      const target = updatedItem ?? (existing ? { ...existing, ...patch } : null);
-      if (target) {
-        const nextStatus = patch.status ?? target.status;
-        const nextStage =
-          patch.plannerStage ??
-          (patch.status ? mapStatusToStage(nextStatus) : target.plannerStage);
-        const nextMetrics =
-          nextStatus === 'Published' && target.metrics.reach === 0
-            ? {
-                reach: 10500,
-                impressions: 13800,
-                likes: 540,
-                comments: 42,
-                shares: 65,
-                saves: 138,
-                engagementRate: 5.8,
-              }
-            : patch.metrics ?? target.metrics;
-        const finalTarget: ContentItem = {
-          ...target,
-          ...patch,
-          status: nextStatus,
-          plannerStage: nextStage,
-          metrics: nextMetrics,
-        };
-        const pending = pendingCreatesRef.current[id] ?? Promise.resolve();
-        void pending
-          .then(() => updateContentInCloud(cloudUid, id, finalTarget))
-          .catch((err) => {
-            console.error('Failed to update content in Firestore:', err);
-          });
-      }
+    contentsRef.current = nextContents;
+    setContents(nextContents);
+
+    if (cloudUid && cloudMode === 'workspace') {
+      persistWorkspaceSnapshot(
+        nextContents,
+        notificationsRef.current,
+        settingsRef.current.notifications
+      );
+    } else if (cloudUid && cloudMode === 'firebase' && updatedItem) {
+      const finalTarget: ContentItem = updatedItem;
+      const pending = pendingCreatesRef.current[id] ?? Promise.resolve();
+      void pending
+        .then(() => updateContentInCloud(cloudUid, id, finalTarget))
+        .catch((err) => {
+          console.error('Failed to update content in Firestore:', err);
+        });
     }
   };
 
   const deleteContent = (id: string) => {
-    setContents((prev) => prev.filter((item) => item.id !== id));
+    const nextContents = contentsRef.current.filter((item) => item.id !== id);
+    contentsRef.current = nextContents;
+    setContents(nextContents);
     void deleteContentVideo(id);
-
     if (cloudUid) {
+      void deleteDriveFileByContent(id);
+    }
+
+    if (cloudUid && cloudMode === 'workspace') {
+      persistWorkspaceSnapshot(
+        nextContents,
+        notificationsRef.current,
+        settingsRef.current.notifications
+      );
+    } else if (cloudUid && cloudMode === 'firebase') {
       const pending = pendingCreatesRef.current[id] ?? Promise.resolve();
       void pending
         .then(() => deleteContentInCloud(cloudUid, id))
@@ -566,13 +619,19 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
   };
 
   const attachContentVideo = (id: string, videoMeta: UploadedVideoMeta) => {
-    setContents((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, uploadedVideo: videoMeta } : item
-      )
+    const nextContents = contentsRef.current.map((item) =>
+      item.id === id ? { ...item, uploadedVideo: videoMeta } : item
     );
+    contentsRef.current = nextContents;
+    setContents(nextContents);
 
-    if (cloudUid) {
+    if (cloudUid && cloudMode === 'workspace') {
+      persistWorkspaceSnapshot(
+        nextContents,
+        notificationsRef.current,
+        settingsRef.current.notifications
+      );
+    } else if (cloudUid && cloudMode === 'firebase') {
       const pending = pendingCreatesRef.current[id] ?? Promise.resolve();
       void pending
         .then(() => updateContentVideoInCloud(cloudUid, id, videoMeta))
@@ -583,16 +642,25 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeContentVideo = (id: string) => {
-    setContents((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const { uploadedVideo: _removed, ...rest } = item;
-        return rest;
-      })
-    );
+    const nextContents = contentsRef.current.map((item) => {
+      if (item.id !== id) return item;
+      const { uploadedVideo: _removed, ...rest } = item;
+      return rest;
+    });
+    contentsRef.current = nextContents;
+    setContents(nextContents);
     void deleteContentVideo(id);
-
     if (cloudUid) {
+      void deleteDriveFileByContent(id);
+    }
+
+    if (cloudUid && cloudMode === 'workspace') {
+      persistWorkspaceSnapshot(
+        nextContents,
+        notificationsRef.current,
+        settingsRef.current.notifications
+      );
+    } else if (cloudUid && cloudMode === 'firebase') {
       const pending = pendingCreatesRef.current[id] ?? Promise.resolve();
       void pending
         .then(() => updateContentVideoInCloud(cloudUid, id, null))
@@ -603,60 +671,48 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
   };
 
   const movePlannerStage = (id: string, stage: PlannerStage) => {
-    setContents((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const nextStatus = mapStageToStatus(stage);
-        const nextMetrics =
-          nextStatus === 'Published' && item.metrics.reach === 0
-            ? {
-                reach: 10800,
-                impressions: 14100,
-                likes: 560,
-                comments: 44,
-                shares: 68,
-                saves: 145,
-                engagementRate: 5.8,
-              }
-            : item.metrics;
-        return {
-          ...item,
-          plannerStage: stage,
-          status: nextStatus,
-          metrics: nextMetrics,
-        };
-      })
-    );
+    let finalTarget: ContentItem | null = null;
+    const nextContents = contentsRef.current.map((item) => {
+      if (item.id !== id) return item;
+      const nextStatus = mapStageToStatus(stage);
+      const nextMetrics =
+        nextStatus === 'Published' && item.metrics.reach === 0
+          ? {
+              reach: 10800,
+              impressions: 14100,
+              likes: 560,
+              comments: 44,
+              shares: 68,
+              saves: 145,
+              engagementRate: 5.8,
+            }
+          : item.metrics;
+      finalTarget = {
+        ...item,
+        plannerStage: stage,
+        status: nextStatus,
+        metrics: nextMetrics,
+      };
+      return finalTarget;
+    });
 
-    if (cloudUid) {
-      const existing = contentsRef.current.find((c) => c.id === id);
-      if (existing) {
-        const nextStatus = mapStageToStatus(stage);
-        const nextMetrics =
-          nextStatus === 'Published' && existing.metrics.reach === 0
-            ? {
-                reach: 10800,
-                impressions: 14100,
-                likes: 560,
-                comments: 44,
-                shares: 68,
-                saves: 145,
-                engagementRate: 5.8,
-              }
-            : existing.metrics;
-        const finalTarget: ContentItem = {
-          ...existing,
-          plannerStage: stage,
-          status: nextStatus,
-          metrics: nextMetrics,
-        };
-        const pending = pendingCreatesRef.current[id] ?? Promise.resolve();
-        void pending
-          .then(() => updateContentInCloud(cloudUid, id, finalTarget))
-          .catch((err) => {
-            console.error('Failed to move planner stage in Firestore:', err);
-          });
-      }
+    contentsRef.current = nextContents;
+    setContents(nextContents);
+
+    if (cloudUid && cloudMode === 'workspace') {
+      persistWorkspaceSnapshot(
+        nextContents,
+        notificationsRef.current,
+        settingsRef.current.notifications
+      );
+    } else if (cloudUid && cloudMode === 'firebase' && finalTarget) {
+      const payload: ContentItem = finalTarget;
+      const pending = pendingCreatesRef.current[id] ?? Promise.resolve();
+      void pending
+        .then(() => updateContentInCloud(cloudUid, id, payload))
+        .catch((err) => {
+          console.error('Failed to move planner stage in Firestore:', err);
+        });
     }
   };
 
@@ -668,13 +724,13 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
         }
       : settingsRef.current.notifications;
 
-    setSettings((prev) => ({
-      ...prev,
+    const nextSettings: UserSettings = {
+      ...settingsRef.current,
       ...patch,
-      notifications: patch.notifications
-        ? { ...prev.notifications, ...patch.notifications }
-        : prev.notifications,
-    }));
+      notifications: nextPrefs,
+    };
+    settingsRef.current = nextSettings;
+    setSettings(nextSettings);
 
     if (
       user &&
@@ -693,23 +749,39 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
         ...(patch.language !== undefined ? { language: patch.language } : {}),
         ...(patch.avatarUrl !== undefined ? { photoURL: patch.avatarUrl } : {}),
       }).catch((err) => {
-        console.error('Failed to sync settings patch to Firestore:', err);
+        console.error('Failed to sync settings patch:', err);
       });
     }
 
     if (cloudUid && patch.notifications) {
-      void updateNotificationPrefsInCloud(cloudUid, nextPrefs).catch((err) => {
-        console.error('Failed to sync notification preferences:', err);
-      });
+      if (cloudMode === 'workspace') {
+        persistWorkspaceSnapshot(
+          contentsRef.current,
+          notificationsRef.current,
+          nextPrefs
+        );
+      } else if (cloudMode === 'firebase') {
+        void updateNotificationPrefsInCloud(cloudUid, nextPrefs).catch((err) => {
+          console.error('Failed to sync notification preferences:', err);
+        });
+      }
     }
   };
 
   const markNotificationRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+    const nextNotifs = notificationsRef.current.map((n) =>
+      n.id === id ? { ...n, read: true } : n
     );
+    notificationsRef.current = nextNotifs;
+    setNotifications(nextNotifs);
 
-    if (cloudUid) {
+    if (cloudUid && cloudMode === 'workspace') {
+      persistWorkspaceSnapshot(
+        contentsRef.current,
+        nextNotifs,
+        settingsRef.current.notifications
+      );
+    } else if (cloudUid && cloudMode === 'firebase') {
       void markNotificationReadInCloud(cloudUid, id).catch((err) => {
         console.error('Failed to mark notification read in Firestore:', err);
       });
@@ -720,9 +792,20 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
     const unreadIds = notificationsRef.current
       .filter((n) => !n.read)
       .map((n) => n.id);
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    const nextNotifs = notificationsRef.current.map((n) => ({
+      ...n,
+      read: true,
+    }));
+    notificationsRef.current = nextNotifs;
+    setNotifications(nextNotifs);
 
-    if (cloudUid && unreadIds.length > 0) {
+    if (cloudUid && cloudMode === 'workspace' && unreadIds.length > 0) {
+      persistWorkspaceSnapshot(
+        contentsRef.current,
+        nextNotifs,
+        settingsRef.current.notifications
+      );
+    } else if (cloudUid && cloudMode === 'firebase' && unreadIds.length > 0) {
       void markAllNotificationsReadInCloud(cloudUid, unreadIds).catch((err) => {
         console.error('Failed to mark all notifications read:', err);
       });
@@ -730,13 +813,21 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
   };
 
   const clearWorkspace = () => {
-    for (const item of contentsRef.current) {
+    const oldItems = contentsRef.current;
+    for (const item of oldItems) {
       void deleteContentVideo(item.id);
+      if (cloudUid) {
+        void deleteDriveFileByContent(item.id);
+      }
     }
+    contentsRef.current = [];
+    notificationsRef.current = [];
     setContents([]);
     setNotifications([]);
 
-    if (cloudUid) {
+    if (cloudUid && cloudMode === 'workspace') {
+      persistWorkspaceSnapshot([], [], settingsRef.current.notifications);
+    } else if (cloudUid && cloudMode === 'firebase') {
       void resetWorkspaceInCloud(
         cloudUid,
         [],
@@ -749,6 +840,8 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
   };
 
   const resetDemoData = () => {
+    contentsRef.current = SEED_CONTENTS;
+    notificationsRef.current = INITIAL_NOTIFICATIONS;
     setContents(SEED_CONTENTS);
     setSettings((prev) => ({
       ...DEFAULT_SETTINGS,
@@ -767,14 +860,22 @@ export function PostwiseProvider({ children }: { children: React.ReactNode }) {
         console.error('Failed to reset profile preferences:', err);
       });
 
-      void resetWorkspaceInCloud(
-        cloudUid,
-        SEED_CONTENTS,
-        INITIAL_NOTIFICATIONS,
-        DEFAULT_SETTINGS.notifications
-      ).catch((err) => {
-        console.error('Failed to reset workspace in Firestore:', err);
-      });
+      if (cloudMode === 'workspace') {
+        persistWorkspaceSnapshot(
+          SEED_CONTENTS,
+          INITIAL_NOTIFICATIONS,
+          DEFAULT_SETTINGS.notifications
+        );
+      } else if (cloudMode === 'firebase') {
+        void resetWorkspaceInCloud(
+          cloudUid,
+          SEED_CONTENTS,
+          INITIAL_NOTIFICATIONS,
+          DEFAULT_SETTINGS.notifications
+        ).catch((err) => {
+          console.error('Failed to reset workspace in Firestore:', err);
+        });
+      }
     }
   };
 

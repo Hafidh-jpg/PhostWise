@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 import {
@@ -35,12 +36,38 @@ import {
 } from '../firebase';
 import { DEFAULT_AVATAR_URL, DEFAULT_SETTINGS } from '../data/seedData';
 import type { TranslationDict } from '../i18n/translations';
+import {
+  bridgeFirebaseToken,
+  CloudClientError,
+  fetchAuthMe,
+  loginWorkspaceAccount,
+  logoutCloudSession,
+  patchWorkspaceProfile,
+  registerWorkspaceAccount,
+  type WorkspaceAccountUser,
+} from '../utils/cloudClient';
+import type { AppLanguage } from '../types';
+
+export interface AppAuthUser {
+  uid: string;
+  displayName: string | null;
+  email: string | null;
+  photoURL: string | null;
+  emailVerified: boolean;
+  providerId: string;
+  providerData: Array<{ providerId: string }>;
+  authType: 'firebase' | 'workspace';
+}
+
+export type AuthActionLoading = AuthProviderType | 'login' | 'register' | null;
 
 interface AuthContextValue {
-  user: User | null;
+  user: AppAuthUser | null;
   profile: UserProfileDoc | null;
   authReady: boolean;
+  cloudServerAvailable: boolean;
   authLoadingProvider: AuthProviderType | null;
+  authLoadingAction: AuthActionLoading;
   authError: string | null;
   authErrorCode: string | null;
   authModalOpen: boolean;
@@ -48,6 +75,19 @@ interface AuthContextValue {
   closeAuthModal: () => void;
   clearAuthError: () => void;
   signInWithProvider: (provider: AuthProviderType) => Promise<boolean>;
+  registerWithEmail: (input: {
+    email: string;
+    password: string;
+    displayName?: string;
+    role?: string;
+    timezone?: string;
+    theme?: 'light' | 'dark';
+    language?: AppLanguage;
+  }) => Promise<boolean>;
+  loginWithEmail: (input: {
+    email: string;
+    password: string;
+  }) => Promise<boolean>;
   signOutUser: () => Promise<void>;
   syncProfilePatch: (
     patch: Partial<
@@ -81,6 +121,18 @@ export function getLocalizedAuthError(
       return tAuth.errUnauthorized;
     case 'auth/network-request-failed':
       return tAuth.errNetwork;
+    case 'auth/invalid-email':
+    case 'INVALID_EMAIL':
+      return tAuth.errInvalidEmail;
+    case 'auth/weak-password':
+    case 'INVALID_PASSWORD':
+      return tAuth.errWeakPassword;
+    case 'INVALID_CREDENTIALS':
+      return tAuth.errWrongPassword;
+    case 'EMAIL_EXISTS':
+      return tAuth.errEmailExists;
+    case 'CLOUD_SERVER_UNAVAILABLE':
+      return tAuth.cloudServerUnavailable;
     default:
       return fallback ? tAuth.errDefault : null;
   }
@@ -94,47 +146,108 @@ export function getProviderDisplayName(providerId?: string | null): string {
       return 'Microsoft';
     case 'apple.com':
       return 'Apple';
+    case 'password':
+      return 'POSTWISE Workspace';
     default:
       return 'Connected Account';
   }
 }
 
+function toFirebaseAppUser(
+  firebaseUser: User,
+  explicitProviderId?: string
+): AppAuthUser {
+  const providerId = normalizeProviderId(
+    explicitProviderId || firebaseUser.providerData[0]?.providerId
+  );
+  return {
+    uid: firebaseUser.uid,
+    displayName: firebaseUser.displayName,
+    email: firebaseUser.email,
+    photoURL: firebaseUser.photoURL,
+    emailVerified: firebaseUser.emailVerified,
+    providerId,
+    providerData:
+      firebaseUser.providerData.length > 0
+        ? firebaseUser.providerData.map((p) => ({ providerId: p.providerId }))
+        : [{ providerId }],
+    authType: 'firebase',
+  };
+}
+
+function toWorkspaceAppUser(account: WorkspaceAccountUser): AppAuthUser {
+  return {
+    uid: account.uid,
+    displayName: account.displayName,
+    email: account.email,
+    photoURL: account.photoURL || DEFAULT_AVATAR_URL,
+    emailVerified: true,
+    providerId: 'password',
+    providerData: [{ providerId: 'password' }],
+    authType: 'workspace',
+  };
+}
+
+function toWorkspaceProfileDoc(account: WorkspaceAccountUser): UserProfileDoc {
+  return {
+    uid: account.uid,
+    displayName: sanitizeString(account.displayName, 'User', 120),
+    email: sanitizeString(account.email, 'user@postwise.app', 254),
+    photoURL: sanitizeString(account.photoURL, DEFAULT_AVATAR_URL, 1024),
+    providerId: 'password',
+    role: sanitizeString(account.role, DEFAULT_SETTINGS.role, 80),
+    timezone: sanitizeString(account.timezone, DEFAULT_SETTINGS.timezone, 80),
+    theme: account.theme === 'dark' ? 'dark' : 'light',
+    language: normalizeLanguage(account.language),
+  };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfileDoc | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<AppAuthUser | null>(null);
+  const [firebaseProfile, setFirebaseProfile] =
+    useState<UserProfileDoc | null>(null);
+  const [workspaceUser, setWorkspaceUser] = useState<AppAuthUser | null>(null);
+  const [workspaceProfile, setWorkspaceProfile] =
+    useState<UserProfileDoc | null>(null);
+
+  const [fbReady, setFbReady] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
+  const [cloudServerAvailable, setCloudServerAvailable] = useState(false);
+
   const [authLoadingProvider, setAuthLoadingProvider] =
     useState<AuthProviderType | null>(null);
+  const [authLoadingAction, setAuthLoadingAction] =
+    useState<AuthActionLoading>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const syncUserProfile = useCallback(
-    async (firebaseUser: User, explicitProviderId?: string) => {
-      if (!isValidFirebaseUid(firebaseUser.uid)) {
+    async (rawUser: User, explicitProviderId?: string) => {
+      if (!isValidFirebaseUid(rawUser.uid)) {
         return null;
       }
 
-      if (!firebaseUser.email || !firebaseUser.emailVerified) {
+      if (!rawUser.email || !rawUser.emailVerified) {
         const localFallback: UserProfileDoc = {
-          uid: firebaseUser.uid,
-          displayName: sanitizeString(firebaseUser.displayName, 'User', 120),
-          email: sanitizeString(firebaseUser.email, 'user@postwise.app', 254),
-          photoURL: sanitizeString(firebaseUser.photoURL, '', 1024),
+          uid: rawUser.uid,
+          displayName: sanitizeString(rawUser.displayName, 'User', 120),
+          email: sanitizeString(rawUser.email, 'user@postwise.app', 254),
+          photoURL: sanitizeString(rawUser.photoURL, '', 1024),
           providerId: normalizeProviderId(
-            explicitProviderId || firebaseUser.providerData[0]?.providerId
+            explicitProviderId || rawUser.providerData[0]?.providerId
           ),
           role: DEFAULT_SETTINGS.role,
           timezone: DEFAULT_SETTINGS.timezone,
           theme: DEFAULT_SETTINGS.theme,
           language: DEFAULT_SETTINGS.language,
         };
-        setProfile(localFallback);
+        setFirebaseProfile(localFallback);
         return localFallback;
       }
 
-      const path = `users/${firebaseUser.uid}`;
-      const userRef = doc(db, 'users', firebaseUser.uid);
+      const path = `users/${rawUser.uid}`;
+      const userRef = doc(db, 'users', rawUser.uid);
 
       let existingSnap;
       try {
@@ -144,26 +257,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const resolvedProviderId = normalizeProviderId(
-        explicitProviderId || firebaseUser.providerData[0]?.providerId
+        explicitProviderId || rawUser.providerData[0]?.providerId
       );
-      const safeEmail = sanitizeString(firebaseUser.email, 'user@postwise.app', 254);
+      const safeEmail = sanitizeString(rawUser.email, 'user@postwise.app', 254);
       const safeName = sanitizeString(
-        firebaseUser.displayName || safeEmail.split('@')[0],
+        rawUser.displayName || safeEmail.split('@')[0],
         'User',
         120
       );
-      const rawPhoto = firebaseUser.photoURL ?? '';
+      const rawPhoto = rawUser.photoURL ?? '';
       const safePhoto = rawPhoto.length <= 1024 ? rawPhoto : '';
 
       if (!existingSnap.exists()) {
         const newProfile: UserProfileDoc = {
-          uid: firebaseUser.uid,
+          uid: rawUser.uid,
           displayName: safeName,
           email: safeEmail,
           photoURL: safePhoto,
           providerId: resolvedProviderId,
-          role: sanitizeString(DEFAULT_SETTINGS.role, 'Social Media & PR Lead', 80),
-          timezone: sanitizeString(DEFAULT_SETTINGS.timezone, 'Asia/Jakarta', 80),
+          role: sanitizeString(
+            DEFAULT_SETTINGS.role,
+            'Social Media & PR Lead',
+            80
+          ),
+          timezone: sanitizeString(
+            DEFAULT_SETTINGS.timezone,
+            'Asia/Jakarta',
+            80
+          ),
           theme: DEFAULT_SETTINGS.theme,
           language: DEFAULT_SETTINGS.language,
         };
@@ -178,13 +299,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           handleFirestoreError(err, OperationType.CREATE, path);
         }
 
-        setProfile(newProfile);
+        setFirebaseProfile(newProfile);
         return newProfile;
       }
 
       const prevData = existingSnap.data() as Partial<UserProfileDoc>;
       const updatedProfile: UserProfileDoc = {
-        uid: firebaseUser.uid,
+        uid: rawUser.uid,
         displayName: sanitizeString(
           prevData.displayName || safeName,
           'User',
@@ -238,29 +359,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      setProfile(updatedProfile);
+      setFirebaseProfile(updatedProfile);
       return updatedProfile;
     },
     []
   );
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
-      if (firebaseUser) {
+    let active = true;
+
+    void fetchAuthMe().then((me) => {
+      if (!active) return;
+      setCloudServerAvailable(me.cloudAvailable);
+      if (me.user && me.user.authType === 'workspace') {
+        setWorkspaceUser(toWorkspaceAppUser(me.user));
+        setWorkspaceProfile(toWorkspaceProfileDoc(me.user));
+      } else {
+        setWorkspaceUser(null);
+        setWorkspaceProfile(null);
+      }
+      setCloudReady(true);
+    });
+
+    const unsubscribe = onAuthStateChanged(auth, async (rawUser) => {
+      if (!active) return;
+      if (rawUser) {
+        setFirebaseUser(toFirebaseAppUser(rawUser));
+        setWorkspaceUser(null);
+        setWorkspaceProfile(null);
         try {
-          await syncUserProfile(firebaseUser);
+          await syncUserProfile(rawUser);
         } catch (err) {
           console.error('Profile sync warning:', err);
         }
+        try {
+          const token = await rawUser.getIdToken();
+          await bridgeFirebaseToken(token);
+        } catch {
+          // Best-effort bridge for Cloud Drive endpoints
+        }
       } else {
-        setProfile(null);
+        setFirebaseUser(null);
+        setFirebaseProfile(null);
       }
-      setAuthReady(true);
+      if (active) {
+        setFbReady(true);
+      }
     });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [syncUserProfile]);
+
+  const user = firebaseUser ?? workspaceUser;
+  const profile = firebaseUser ? firebaseProfile : workspaceProfile;
+  const authReady = fbReady && cloudReady;
 
   const openAuthModal = useCallback(() => {
     setAuthError(null);
@@ -269,10 +424,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const closeAuthModal = useCallback(() => {
-    if (!authLoadingProvider) {
+    if (!authLoadingAction) {
       setAuthModalOpen(false);
     }
-  }, [authLoadingProvider]);
+  }, [authLoadingAction]);
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
@@ -282,6 +437,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInWithProvider = useCallback(
     async (providerType: AuthProviderType): Promise<boolean> => {
       setAuthLoadingProvider(providerType);
+      setAuthLoadingAction(providerType);
       setAuthError(null);
       setAuthErrorCode(null);
 
@@ -300,10 +456,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           apple: 'apple.com',
         };
 
+        setWorkspaceUser(null);
+        setWorkspaceProfile(null);
+        setFirebaseUser(
+          toFirebaseAppUser(credential.user, providerIdMap[providerType])
+        );
+
         try {
           await syncUserProfile(credential.user, providerIdMap[providerType]);
         } catch (firestoreErr) {
           console.error('Firestore profile sync failed:', firestoreErr);
+        }
+
+        try {
+          const idToken = await credential.user.getIdToken();
+          await bridgeFirebaseToken(idToken);
+        } catch {
+          // Best-effort bridge
         }
 
         setAuthModalOpen(false);
@@ -318,14 +487,100 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return false;
       } finally {
         setAuthLoadingProvider(null);
+        setAuthLoadingAction(null);
       }
     },
     [syncUserProfile]
   );
 
+  const registerWithEmail = useCallback(
+    async (input: {
+      email: string;
+      password: string;
+      displayName?: string;
+      role?: string;
+      timezone?: string;
+      theme?: 'light' | 'dark';
+      language?: AppLanguage;
+    }): Promise<boolean> => {
+      setAuthLoadingAction('register');
+      setAuthError(null);
+      setAuthErrorCode(null);
+
+      try {
+        const account = await registerWorkspaceAccount(input);
+        setCloudServerAvailable(true);
+        if (auth.currentUser) {
+          await signOut(auth).catch(() => undefined);
+        }
+        setFirebaseUser(null);
+        setFirebaseProfile(null);
+        setWorkspaceUser(toWorkspaceAppUser(account));
+        setWorkspaceProfile(toWorkspaceProfileDoc(account));
+        setAuthModalOpen(false);
+        return true;
+      } catch (err: unknown) {
+        if (err instanceof CloudClientError) {
+          if (err.code === 'CLOUD_SERVER_UNAVAILABLE') {
+            setCloudServerAvailable(false);
+          }
+          setAuthErrorCode(err.code);
+          setAuthError(err.message);
+        } else {
+          setAuthErrorCode('auth/unknown');
+          setAuthError('Registration failed');
+        }
+        return false;
+      } finally {
+        setAuthLoadingAction(null);
+      }
+    },
+    []
+  );
+
+  const loginWithEmail = useCallback(
+    async (input: { email: string; password: string }): Promise<boolean> => {
+      setAuthLoadingAction('login');
+      setAuthError(null);
+      setAuthErrorCode(null);
+
+      try {
+        const account = await loginWorkspaceAccount(input);
+        setCloudServerAvailable(true);
+        if (auth.currentUser) {
+          await signOut(auth).catch(() => undefined);
+        }
+        setFirebaseUser(null);
+        setFirebaseProfile(null);
+        setWorkspaceUser(toWorkspaceAppUser(account));
+        setWorkspaceProfile(toWorkspaceProfileDoc(account));
+        setAuthModalOpen(false);
+        return true;
+      } catch (err: unknown) {
+        if (err instanceof CloudClientError) {
+          if (err.code === 'CLOUD_SERVER_UNAVAILABLE') {
+            setCloudServerAvailable(false);
+          }
+          setAuthErrorCode(err.code);
+          setAuthError(err.message);
+        } else {
+          setAuthErrorCode('auth/unknown');
+          setAuthError('Sign-in failed');
+        }
+        return false;
+      } finally {
+        setAuthLoadingAction(null);
+      }
+    },
+    []
+  );
+
   const signOutUser = useCallback(async () => {
-    await signOut(auth);
-    setProfile(null);
+    await Promise.allSettled([signOut(auth), logoutCloudSession()]);
+    setFirebaseUser(null);
+    setFirebaseProfile(null);
+    setWorkspaceUser(null);
+    setWorkspaceProfile(null);
     setAuthError(null);
     setAuthErrorCode(null);
   }, []);
@@ -339,10 +594,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         >
       >
     ) => {
-      if (!user || !isValidFirebaseUid(user.uid)) return;
+      if (!user) return;
+
+      if (user.authType === 'workspace') {
+        const updated = await patchWorkspaceProfile(patch);
+        setWorkspaceUser(toWorkspaceAppUser(updated));
+        setWorkspaceProfile(toWorkspaceProfileDoc(updated));
+        return;
+      }
+
+      if (!isValidFirebaseUid(user.uid)) return;
       if (!user.email || !user.emailVerified) return;
 
-      const current: UserProfileDoc = profile ?? {
+      const current: UserProfileDoc = firebaseProfile ?? {
         uid: user.uid,
         displayName: sanitizeString(user.displayName, 'User', 120),
         email: sanitizeString(user.email, 'user@postwise.app', 254),
@@ -393,35 +657,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           language: nextProfile.language,
           updatedAt: serverTimestamp(),
         });
-        setProfile(nextProfile);
+        setFirebaseProfile(nextProfile);
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, path);
       }
     },
-    [profile, user]
+    [firebaseProfile, user]
   );
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        profile,
-        authReady,
-        authLoadingProvider,
-        authError,
-        authErrorCode,
-        authModalOpen,
-        openAuthModal,
-        closeAuthModal,
-        clearAuthError,
-        signInWithProvider,
-        signOutUser,
-        syncProfilePatch,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      profile,
+      authReady,
+      cloudServerAvailable,
+      authLoadingProvider,
+      authLoadingAction,
+      authError,
+      authErrorCode,
+      authModalOpen,
+      openAuthModal,
+      closeAuthModal,
+      clearAuthError,
+      signInWithProvider,
+      registerWithEmail,
+      loginWithEmail,
+      signOutUser,
+      syncProfilePatch,
+    }),
+    [
+      authError,
+      authErrorCode,
+      authLoadingAction,
+      authLoadingProvider,
+      authModalOpen,
+      authReady,
+      clearAuthError,
+      closeAuthModal,
+      cloudServerAvailable,
+      loginWithEmail,
+      openAuthModal,
+      profile,
+      registerWithEmail,
+      signInWithProvider,
+      signOutUser,
+      syncProfilePatch,
+      user,
+    ]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

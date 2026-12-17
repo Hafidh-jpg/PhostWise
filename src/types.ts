@@ -127,3 +127,22 @@ export interface OptimalAiAdvice {
   model?: string;
 }
 
+export interface DriveFileRecord {
+  fileId: string;
+  contentId: string;
+  sourceType: 'upload' | 'link';
+  fileName: string;
+  mimeType: string;
+  size: number;
+  streamUrl: string;
+  downloadUrl: string;
+  externalUrl?: string;
+  updatedAt: string;
+}
+
+export interface CloudHealthStatus {
+  ok: boolean;
+  cloudDriveEnabled: boolean;
+  workspaceAuthEnabled: boolean;
+  maxFileBytes: number;
+}

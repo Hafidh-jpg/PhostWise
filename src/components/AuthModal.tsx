@@ -1,23 +1,21 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { X, ShieldCheck, AlertCircle, Sparkles } from 'lucide-react';
-import { getLocalizedAuthError, useAuth } from '../context/AuthContext';
+import { X, ShieldCheck, Sparkles } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { usePostwise } from '../context/PostwiseContext';
 import { AuthProviderButtons } from './AuthButtons';
+import { AuthErrorAlert, WorkspaceEmailAuthForm } from './WorkspaceAuthForm';
 
 export function AuthModal() {
   const {
     authModalOpen,
     closeAuthModal,
     authLoadingProvider,
-    authError,
-    authErrorCode,
-    clearAuthError,
+    authLoadingAction,
     signInWithProvider,
   } = useAuth();
   const { t } = usePostwise();
-
-  const localizedError = getLocalizedAuthError(authErrorCode, authError, t.auth);
+  const [mode, setMode] = useState<'login' | 'register'>('login');
 
   useEffect(() => {
     if (!authModalOpen) return;
@@ -58,7 +56,7 @@ export function AuthModal() {
           >
             {/* Header */}
             <div className="px-5 sm:px-6 py-4 sm:py-5 bg-gradient-to-r from-[#1A202C] via-[#2C5282] to-[#1E3A5F] text-[#F0F4F8] flex items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#F6C453] uppercase tracking-wider">
                   <Sparkles className="w-3.5 h-3.5 text-[#D69E2E]" />
                   {t.auth.modalBadge}
@@ -69,16 +67,16 @@ export function AuthModal() {
                 >
                   {t.auth.modalTitle}
                 </h2>
-                <p className="text-xs text-[#F0F4F8]/85 mt-1">
+                <p className="text-xs text-[#F0F4F8]/85 mt-1 leading-relaxed">
                   {t.auth.modalSubtitle}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={closeAuthModal}
-                disabled={authLoadingProvider !== null}
+                disabled={authLoadingAction !== null}
                 aria-label={t.nav.closeMenu}
-                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all duration-200 hover:scale-110 disabled:opacity-40"
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all duration-200 hover:scale-110 disabled:opacity-40 shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -86,39 +84,26 @@ export function AuthModal() {
 
             {/* Body */}
             <div className="p-5 sm:p-6 space-y-4">
-              {localizedError && (
-                <div className="rounded-2xl bg-red-500/12 border border-red-400/35 px-4 py-3 text-xs text-red-700 dark:text-red-300 space-y-1.5">
-                  <div className="flex items-start gap-2 font-semibold">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{localizedError}</span>
-                  </div>
-                  {authErrorCode === 'auth/operation-not-allowed' && (
-                    <p className="text-[11px] opacity-85 pl-6 leading-relaxed">
-                      {t.auth.consoleHintPrefix} (<span className="font-mono">eco-gear-pdrm3</span>) →{' '}
-                      <span className="font-semibold">Authentication → Sign-in method</span>
-                      {t.auth.consoleHintMid}{' '}
-                      <span className="font-semibold">Microsoft</span> /{' '}
-                      <span className="font-semibold">Apple</span> {t.auth.consoleHintUri}{' '}
-                      <span className="font-mono break-all">
-                        https://eco-gear-pdrm3.firebaseapp.com/__/auth/handler
-                      </span>
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={clearAuthError}
-                    className="pl-6 text-[11px] font-semibold underline hover:opacity-80"
-                  >
-                    {t.auth.closeMsg}
-                  </button>
-                </div>
-              )}
+              <AuthErrorAlert />
+
+              <WorkspaceEmailAuthForm
+                mode={mode}
+                onModeChange={setMode}
+              />
+
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-[#2C5282]/15 dark:border-white/10" />
+                <span className="shrink-0 mx-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#CBD5E1]/65">
+                  {t.auth.orOauthDivider}
+                </span>
+                <div className="flex-grow border-t border-[#2C5282]/15 dark:border-white/10" />
+              </div>
 
               <AuthProviderButtons
                 loadingProvider={authLoadingProvider}
                 onSelect={(provider) => void signInWithProvider(provider)}
                 variant="modal"
-                mode="continue"
+                mode={mode === 'register' ? 'register' : 'continue'}
               />
 
               <div className="pt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569] dark:text-[#CBD5E1]/80 border-t border-[#2C5282]/12 dark:border-white/10">

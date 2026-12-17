@@ -280,13 +280,13 @@ export function DashboardPage() {
                       <div className="text-xl sm:text-2xl font-extrabold font-display tabular-nums text-[#2C5282] dark:text-[#F6C453] leading-none">
                         ~19:00
                       </div>
-                      <div className="text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1]/80 mt-1 truncate">
+                      <div className="text-[11px] font-semibold leading-snug text-[#475569] dark:text-[#CBD5E1]/80 mt-1 break-words">
                         {fmt(t.dashboard.eveningPrime, { tz: tzSuffix })}
                       </div>
                     </div>
 
                     <div className="px-3 py-2.5 rounded-2xl bg-white/80 dark:bg-white/[0.05] border border-[#2C5282]/14 dark:border-white/10 flex flex-col justify-center text-center min-w-0">
-                      <div className="text-[11px] text-[#475569] dark:text-[#CBD5E1]/75 truncate">
+                      <div className="text-[11px] leading-snug text-[#475569] dark:text-[#CBD5E1]/75 break-words">
                         {t.dashboard.bestWindow}
                       </div>
                       <div className="text-xs font-bold font-mono tabular-nums text-[#1A202C] dark:text-[#F0F4F8] mt-1 whitespace-nowrap">
@@ -295,7 +295,7 @@ export function DashboardPage() {
                     </div>
 
                     <div className="px-3 py-2.5 rounded-2xl bg-white/80 dark:bg-white/[0.05] border border-[#2C5282]/14 dark:border-white/10 flex flex-col justify-center text-center min-w-0">
-                      <div className="text-[11px] text-[#475569] dark:text-[#CBD5E1]/75 truncate">
+                      <div className="text-[11px] leading-snug text-[#475569] dark:text-[#CBD5E1]/75 break-words">
                         {t.dashboard.bestPlatform}
                       </div>
                       <div className="text-xs font-bold text-[#1A202C] dark:text-[#F0F4F8] mt-1 truncate">
@@ -534,16 +534,16 @@ export function DashboardPage() {
 
               {/* Tablet / Desktop Table */}
               <div className="hidden md:block overflow-x-auto">
-                <table className="w-full min-w-[680px] text-left border-collapse">
+                <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#2C5282]/12 dark:border-white/10 text-[11px] font-bold uppercase tracking-wider text-[#2C5282] dark:text-[#CBD5E1]/80 bg-[#E6EEF6]/70 dark:bg-white/[0.03]">
-                      <th className="py-3 px-5">{t.dashboard.colTitle}</th>
+                      <th className="py-3 px-4 lg:px-5">{t.dashboard.colTitle}</th>
                       <th className="py-3 px-3">{t.dashboard.colPlatform}</th>
                       <th className="py-3 px-3">{t.dashboard.colStatus}</th>
-                      <th className="py-3 px-3">{t.dashboard.colFormat}</th>
+                      <th className="hidden lg:table-cell py-3 px-3">{t.dashboard.colFormat}</th>
                       <th className="py-3 px-3">{t.dashboard.colSchedule}</th>
                       <th className="py-3 px-3 text-right">{t.dashboard.colVideo}</th>
-                      <th className="py-3 px-5 text-right">{t.dashboard.colAction}</th>
+                      <th className="py-3 px-4 lg:px-5 text-right">{t.dashboard.colAction}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#2C5282]/12 dark:divide-white/10 text-xs">
@@ -576,7 +576,7 @@ export function DashboardPage() {
                           onClick={() => openEditModal(item)}
                           className="hover:bg-[#F0F4F8]/85 dark:hover:bg-white/[0.06] cursor-pointer transition-colors"
                         >
-                          <td className="py-3 px-5 align-middle font-semibold text-[#1A202C] dark:text-[#F0F4F8] max-w-[260px] truncate">
+                          <td className="py-3 px-4 lg:px-5 align-middle font-semibold text-[#1A202C] dark:text-[#F0F4F8] max-w-[180px] lg:max-w-[240px] truncate">
                             {item.title}
                           </td>
                           <td className="py-3 px-3 align-middle font-semibold whitespace-nowrap">
@@ -589,7 +589,7 @@ export function DashboardPage() {
                               {item.status}
                             </span>
                           </td>
-                          <td className="py-3 px-3 align-middle text-[#475569] dark:text-[#CBD5E1]/80 whitespace-nowrap">
+                          <td className="hidden lg:table-cell py-3 px-3 align-middle text-[#475569] dark:text-[#CBD5E1]/80 whitespace-nowrap">
                             {item.format} · {item.category}
                           </td>
                           <td className="py-3 px-3 align-middle font-mono tabular-nums text-[#475569] dark:text-[#CBD5E1]/80 whitespace-nowrap">

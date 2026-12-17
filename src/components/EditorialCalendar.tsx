@@ -564,10 +564,10 @@ export function EditorialCalendar({
                           {item.status}
                         </span>
                       </div>
-                      <h4 className="text-base font-bold text-[#1A202C] dark:text-[#F0F4F8] break-words">
+                      <h4 className="text-base font-bold text-[#1A202C] dark:text-[#F0F4F8] break-words [overflow-wrap:anywhere]">
                         {item.title}
                       </h4>
-                      <p className="text-xs sm:text-sm text-[#4A5568] dark:text-[#F0F4F8]/70 leading-relaxed break-words">
+                      <p className="text-xs sm:text-sm text-[#4A5568] dark:text-[#F0F4F8]/70 leading-relaxed break-words [overflow-wrap:anywhere]">
                         {item.caption || item.description}
                       </p>
                     </div>

@@ -262,10 +262,10 @@ export function AiAssistantPage() {
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl bg-[#1A202C] text-white border border-[#D69E2E]/40 px-4 py-3 text-sm font-medium shadow-xl"
+          className="fixed bottom-24 lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 flex items-center gap-2 rounded-2xl bg-[#1A202C] text-white border border-[#D69E2E]/40 px-4 py-3 text-sm font-medium shadow-xl"
         >
-          <Check className="w-4 h-4 text-[#F6C453]" />
-          {toastMsg}
+          <Check className="w-4 h-4 text-[#F6C453] shrink-0" />
+          <span className="break-words">{toastMsg}</span>
         </div>
       )}
 
@@ -463,7 +463,7 @@ export function AiAssistantPage() {
                       }`}
                     >
                       <div
-                        className={`max-w-[92%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed break-words whitespace-pre-wrap ${
+                        className={`max-w-[92%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-wrap ${
                           msg.role === 'user'
                             ? 'bg-[#2C5282] text-white shadow-sm'
                             : 'bg-[#F0F4F8] dark:bg-white/[0.06] text-[#1A202C] dark:text-[#F0F4F8] border border-[#2C5282]/15 dark:border-white/10'
@@ -708,14 +708,14 @@ export function AiAssistantPage() {
 
                     {/* Title & Hook */}
                     <div className="min-w-0">
-                      <h3 className="text-base sm:text-lg font-extrabold font-display text-[#1A202C] dark:text-[#F0F4F8] break-words">
+                      <h3 className="text-base sm:text-lg font-extrabold font-display text-[#1A202C] dark:text-[#F0F4F8] break-words [overflow-wrap:anywhere]">
                         {idea.title}
                       </h3>
                       <div className="mt-2 p-3 rounded-2xl bg-[#F0F4F8] dark:bg-white/[0.04] border border-[#2C5282]/14 dark:border-white/10">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-[#2C5282] dark:text-[#F6C453]">
                           {t.aiAssistant.hookLabel}
                         </div>
-                        <p className="text-xs sm:text-sm font-semibold text-[#1A202C] dark:text-[#F0F4F8] mt-0.5 break-words">
+                        <p className="text-xs sm:text-sm font-semibold text-[#1A202C] dark:text-[#F0F4F8] mt-0.5 break-words [overflow-wrap:anywhere]">
                           “{idea.hook}”
                         </p>
                       </div>
@@ -726,7 +726,7 @@ export function AiAssistantPage() {
                       <div className="text-[11px] font-bold text-[#4A5568] dark:text-[#CBD5E1]/75 mb-1">
                         {t.aiAssistant.captionLabel}
                       </div>
-                      <p className="text-xs sm:text-sm text-[#1A202C] dark:text-[#F0F4F8]/90 whitespace-pre-line leading-relaxed break-words">
+                      <p className="text-xs sm:text-sm text-[#1A202C] dark:text-[#F0F4F8]/90 whitespace-pre-line leading-relaxed break-words [overflow-wrap:anywhere]">
                         {idea.caption}
                       </p>
                       {idea.hashtags.length > 0 && (

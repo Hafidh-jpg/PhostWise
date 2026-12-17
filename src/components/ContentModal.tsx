@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Trash2, Clock, Sparkles, Check, Upload, Video } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { usePostwise } from '../context/PostwiseContext';
 import { fmt } from '../i18n/translations';
 import type {
@@ -17,6 +18,11 @@ import {
   isValidVideoFile,
   saveContentVideo,
 } from '../utils/videoStorage';
+import {
+  CloudClientError,
+  fetchDriveFiles,
+  uploadDriveVideoChunked,
+} from '../utils/cloudClient';
 
 const PLATFORMS: Platform[] = ['Instagram', 'TikTok', 'Facebook', 'LinkedIn'];
 const CATEGORIES: ContentCategory[] = [
@@ -59,6 +65,7 @@ export function ContentModal() {
     t,
   } = usePostwise();
 
+  const { user } = useAuth();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [caption, setCaption] = useState('');
@@ -75,9 +82,12 @@ export function ContentModal() {
 
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>('');
+  const [cloudStreamUrl, setCloudStreamUrl] = useState<string>('');
   const [videoDisplayMeta, setVideoDisplayMeta] =
     useState<UploadedVideoMeta | null>(null);
   const [removedExistingVideo, setRemovedExistingVideo] = useState(false);
+  const [savingVideoPct, setSavingVideoPct] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const videoPreviewUrlRef = useRef<string>('');
 
@@ -100,15 +110,21 @@ export function ContentModal() {
   useEffect(() => {
     if (!modalState.isOpen) {
       replacePreviewUrl('');
+      setCloudStreamUrl('');
       setPendingVideoFile(null);
       setVideoDisplayMeta(null);
       setRemovedExistingVideo(false);
+      setSavingVideoPct(0);
+      setIsSaving(false);
       return;
     }
     setConfirmDelete(false);
     setErrorMsg('');
     setPendingVideoFile(null);
     setRemovedExistingVideo(false);
+    setCloudStreamUrl('');
+    setSavingVideoPct(0);
+    setIsSaving(false);
 
     if (modalState.mode === 'edit' && modalState.editingItem) {
       const item = modalState.editingItem;
@@ -130,8 +146,15 @@ export function ContentModal() {
           const rec = await getContentVideoBlob(item.id);
           if (active && rec?.blob) {
             replacePreviewUrl(URL.createObjectURL(rec.blob));
-          } else if (active) {
-            replacePreviewUrl('');
+            return;
+          }
+          if (active) replacePreviewUrl('');
+          if (user) {
+            const driveRes = await fetchDriveFiles();
+            const match = driveRes.files.find((f) => f.contentId === item.id);
+            if (active && match && match.sourceType === 'upload') {
+              setCloudStreamUrl(match.streamUrl);
+            }
           }
         } catch {
           if (active) replacePreviewUrl('');
@@ -155,7 +178,7 @@ export function ContentModal() {
       setVideoDisplayMeta(null);
       replacePreviewUrl('');
     }
-  }, [modalState, t.modal.audiencePlaceholder]);
+  }, [modalState, t.modal.audiencePlaceholder, user]);
 
   if (!modalState.isOpen) return null;
 
@@ -184,6 +207,7 @@ export function ContentModal() {
   const handleClearModalVideo = () => {
     setPendingVideoFile(null);
     setVideoDisplayMeta(null);
+    setCloudStreamUrl('');
     setRemovedExistingVideo(true);
     replacePreviewUrl('');
   };
@@ -195,6 +219,7 @@ export function ContentModal() {
       return;
     }
 
+    setIsSaving(true);
     let savedId: string;
     if (modalState.mode === 'edit' && modalState.editingItem) {
       savedId = modalState.editingItem.id;
@@ -241,9 +266,32 @@ export function ContentModal() {
           updatedAt: new Date().toISOString(),
         };
       }
+
+      if (user) {
+        setSavingVideoPct(5);
+        try {
+          await uploadDriveVideoChunked(
+            savedId,
+            pendingVideoFile,
+            setSavingVideoPct
+          );
+        } catch (err) {
+          if (
+            !(
+              err instanceof CloudClientError &&
+              err.code === 'CLOUD_SERVER_UNAVAILABLE'
+            )
+          ) {
+            console.error('Cloud Drive upload warning:', err);
+          }
+        }
+      }
+
       attachContentVideo(savedId, meta);
     }
 
+    setIsSaving(false);
+    setSavingVideoPct(0);
     closeModal();
   };
 
@@ -569,7 +617,7 @@ export function ContentModal() {
                     {formatVideoBytes(videoDisplayMeta.size)}
                   </span>
                 </div>
-                {!videoPreviewUrl && (
+                {!videoPreviewUrl && !cloudStreamUrl && (
                   <p className="text-[11px] text-[#2C5282] dark:text-[#F6C453]/90 leading-snug">
                     {t.gallery.videoSyncedHint}
                   </p>
@@ -577,10 +625,27 @@ export function ContentModal() {
               </div>
             )}
 
-            {videoPreviewUrl && (
+            {savingVideoPct > 0 && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[#2C5282] dark:text-[#F6C453]">
+                  <span>
+                    {fmt(t.gallery.driveUploadingPct, { pct: savingVideoPct })}
+                  </span>
+                  <span className="font-mono tabular-nums">{savingVideoPct}%</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/70 dark:bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#2C5282] to-[#D69E2E] transition-all"
+                    style={{ width: `${savingVideoPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {(videoPreviewUrl || cloudStreamUrl) && (
               <div className="aspect-video max-h-44 rounded-xl overflow-hidden bg-black border border-[#2C5282]/15 dark:border-white/10">
                 <video
-                  src={videoPreviewUrl}
+                  src={videoPreviewUrl || cloudStreamUrl}
                   controls
                   playsInline
                   className="w-full h-full object-contain bg-black"
@@ -617,12 +682,15 @@ export function ContentModal() {
               </button>
               <button
                 type="submit"
-                className="h-10 inline-flex items-center gap-1.5 px-5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2C5282] hover:bg-[#1E3A5F] transition-all duration-200 hover:-translate-y-0.5 shadow-sm shadow-[#1A202C]/25 whitespace-nowrap"
+                disabled={isSaving}
+                className="h-10 inline-flex items-center gap-1.5 px-5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2C5282] hover:bg-[#1E3A5F] disabled:opacity-60 transition-all duration-200 hover:-translate-y-0.5 shadow-sm shadow-[#1A202C]/25 whitespace-nowrap"
               >
                 <Check className="w-4 h-4 shrink-0" />
-                {modalState.mode === 'edit'
-                  ? t.modal.saveChanges
-                  : t.modal.saveContent}
+                {isSaving
+                  ? t.gallery.uploading
+                  : modalState.mode === 'edit'
+                    ? t.modal.saveChanges
+                    : t.modal.saveContent}
               </button>
             </div>
           </div>

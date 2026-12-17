@@ -240,7 +240,7 @@ export function PlatformCoverflowShowcase({
 
       {/* Top Showcase Bar (inspired by video header) */}
       <div className="relative z-30 flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-8 pt-4 sm:pt-5 pb-3 border-b border-white/10 backdrop-blur-sm">
-        <div className="flex items-center gap-3 min-w-0 max-w-full">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-1 min-w-[160px]">
           <span className="font-display text-sm sm:text-base font-extrabold tracking-wide text-white break-words">
             {title}
           </span>

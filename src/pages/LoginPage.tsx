@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Briefcase,
@@ -11,11 +10,15 @@ import {
   Sparkles,
   UserPlus,
 } from 'lucide-react';
-import { getLocalizedAuthError, useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { usePostwise } from '../context/PostwiseContext';
 import { useRouteHistory } from '../hooks/useRouteHistory';
 import { PostwiseLogo } from '../components/PostwiseLogo';
 import { AuthProviderButtons } from '../components/AuthButtons';
+import {
+  AuthErrorAlert,
+  WorkspaceEmailAuthForm,
+} from '../components/WorkspaceAuthForm';
 import { ScrollWords } from '../components/ScrollReveal';
 import type { AuthProviderType } from '../firebase';
 
@@ -36,8 +39,6 @@ export function LoginPage() {
     user,
     authReady,
     authLoadingProvider,
-    authError,
-    authErrorCode,
     clearAuthError,
     signInWithProvider,
     syncProfilePatch,
@@ -48,8 +49,6 @@ export function LoginPage() {
     searchParams.get('mode') === 'login' ? 'login' : 'register';
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [selectedRole, setSelectedRole] = useState('Social Media & PR Lead');
-
-  const localizedError = getLocalizedAuthError(authErrorCode, authError, t.auth);
 
   useEffect(() => {
     const paramMode = searchParams.get('mode');
@@ -293,33 +292,21 @@ export function LoginPage() {
             )}
           </AnimatePresence>
 
-          {localizedError && (
-            <div className="rounded-2xl bg-red-500/15 border border-red-400/35 px-4 py-3 text-xs text-red-700 dark:text-red-200 space-y-1.5">
-              <div className="flex items-start gap-2 font-semibold">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{localizedError}</span>
-              </div>
-              {authErrorCode === 'auth/operation-not-allowed' && (
-                <p className="text-[11px] opacity-85 pl-6 leading-relaxed">
-                  {t.auth.consoleHintPrefix} (<span className="font-mono">eco-gear-pdrm3</span>) →{' '}
-                  <span className="font-semibold">Authentication → Sign-in method</span>
-                  {t.auth.consoleHintMid}{' '}
-                  <span className="font-semibold">Microsoft</span> /{' '}
-                  <span className="font-semibold">Apple</span> {t.auth.consoleHintUri}{' '}
-                  <span className="font-mono break-all">
-                    https://eco-gear-pdrm3.firebaseapp.com/__/auth/handler
-                  </span>
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={clearAuthError}
-                className="pl-6 text-[11px] font-semibold underline hover:opacity-80"
-              >
-                {t.auth.closeMsg}
-              </button>
-            </div>
-          )}
+          <AuthErrorAlert />
+
+          <WorkspaceEmailAuthForm
+            mode={mode}
+            defaultRole={selectedRole}
+            onSuccess={() => navigate('/dashboard')}
+          />
+
+          <div className="relative flex items-center py-0.5">
+            <div className="flex-grow border-t border-[#2C5282]/15 dark:border-white/10" />
+            <span className="shrink-0 mx-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#CBD5E1]/65">
+              {t.auth.orOauthDivider}
+            </span>
+            <div className="flex-grow border-t border-[#2C5282]/15 dark:border-white/10" />
+          </div>
 
           <AuthProviderButtons
             loadingProvider={authLoadingProvider}

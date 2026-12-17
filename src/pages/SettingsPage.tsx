@@ -13,17 +13,19 @@ import {
   Cog,
   ShieldCheck,
   LogOut,
-  AlertCircle,
   Languages,
   Trash2,
 } from 'lucide-react';
 import {
-  getLocalizedAuthError,
   getProviderDisplayName,
   useAuth,
 } from '../context/AuthContext';
 import { usePostwise } from '../context/PostwiseContext';
 import { AuthProviderButtons } from '../components/AuthButtons';
+import {
+  AuthErrorAlert,
+  WorkspaceEmailAuthForm,
+} from '../components/WorkspaceAuthForm';
 import {
   ScrollItem,
   ScrollStagger,
@@ -60,9 +62,6 @@ export function SettingsPage() {
     user,
     profile,
     authLoadingProvider,
-    authError,
-    authErrorCode,
-    clearAuthError,
     signInWithProvider,
     signOutUser,
   } = useAuth();
@@ -75,6 +74,7 @@ export function SettingsPage() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [showGearIntro, setShowGearIntro] = useState(true);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
   useEffect(() => {
     setName(settings.name);
@@ -177,12 +177,6 @@ export function SettingsPage() {
       desc: t.settings.notifItems.weeklyDigest[1],
     },
   ];
-
-  const localizedAuthError = getLocalizedAuthError(
-    authErrorCode,
-    authError,
-    t.auth
-  );
 
   const glassCard =
     'rounded-3xl bg-white/85 dark:bg-[#1A202C]/78 backdrop-blur-xl border border-[#2C5282]/16 dark:border-white/10 shadow-sm dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-[#D69E2E]/65 dark:hover:border-[#D69E2E]/55 hover:shadow-[0_18px_42px_-8px_rgba(44,82,130,0.2)] dark:hover:shadow-[0_20px_48px_-8px_rgba(44,82,130,0.35)]';
@@ -309,19 +303,23 @@ export function SettingsPage() {
                   </p>
                 )}
 
-                {localizedAuthError && (
-                  <div className="rounded-2xl bg-red-500/12 border border-red-400/35 px-4 py-3 text-xs text-red-700 dark:text-red-300 space-y-1.5">
-                    <div className="flex items-start gap-2 font-semibold">
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>{localizedAuthError}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={clearAuthError}
-                      className="pl-6 text-[11px] font-semibold underline hover:opacity-80"
-                    >
-                      {t.auth.closeMsg}
-                    </button>
+                {!user && (
+                  <WorkspaceEmailAuthForm
+                    mode={authMode}
+                    onModeChange={setAuthMode}
+                    compact
+                  />
+                )}
+
+                <AuthErrorAlert />
+
+                {!user && (
+                  <div className="relative flex items-center py-0.5">
+                    <div className="flex-grow border-t border-[#2C5282]/15 dark:border-white/10" />
+                    <span className="shrink-0 mx-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#CBD5E1]/65">
+                      {t.auth.orOauthDivider}
+                    </span>
+                    <div className="flex-grow border-t border-[#2C5282]/15 dark:border-white/10" />
                   </div>
                 )}
 

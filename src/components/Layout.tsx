@@ -9,7 +9,6 @@ import {
   Settings,
   Bell,
   Plus,
-  Menu,
   X,
   CheckCheck,
   ArrowLeft,
@@ -66,12 +65,24 @@ export function Layout({ children }: { children?: React.ReactNode }) {
     [t]
   );
 
+  const mobileNavLabels = useMemo<Record<string, Record<string, string>>>(
+    () => ({
+      '/dashboard': { en: 'Dashboard', id: 'Dashboard', es: 'Panel', fr: 'Accueil' },
+      '/planner': { en: 'Planner', id: 'Planner', es: 'Plan', fr: 'Plan' },
+      '/gallery': { en: 'Gallery', id: 'Galeri', es: 'Galería', fr: 'Galerie' },
+      '/optimal-time': { en: 'Optimal', id: 'Optimal', es: 'Óptima', fr: 'Optimal' },
+      '/ai-assistant': { en: 'AI', id: 'AI', es: 'IA', fr: 'IA' },
+      '/settings': { en: 'Settings', id: 'Settings', es: 'Ajustes', fr: 'Réglages' },
+    }),
+    []
+  );
+
   const { user, profile, openAuthModal, signOutUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const outlet = useOutlet();
   const { canGoBack, canGoForward, goBack, goForward } = useRouteHistory();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -80,21 +91,39 @@ export function Layout({ children }: { children?: React.ReactNode }) {
   const notifRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setAvatarFailed(false);
   }, [settings.avatarUrl]);
 
   useEffect(() => {
+    if (mobileSearchOpen) {
+      const id = window.setTimeout(() => mobileSearchInputRef.current?.focus(), 40);
+      return () => window.clearTimeout(id);
+    }
+  }, [mobileSearchOpen]);
+
+  useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (notifRef.current && !notifRef.current.contains(target)) {
         setNotifOpen(false);
       }
-      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+      if (accountRef.current && !accountRef.current.contains(target)) {
         setAccountOpen(false);
       }
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+      if (searchRef.current && !searchRef.current.contains(target)) {
         setSearchOpen(false);
+      }
+      if (
+        mobileSearchRef.current &&
+        !mobileSearchRef.current.contains(target) &&
+        !(mobileSearchToggleRef.current && mobileSearchToggleRef.current.contains(target))
+      ) {
+        setMobileSearchOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -141,19 +170,10 @@ export function Layout({ children }: { children?: React.ReactNode }) {
       </div>
 
       {/* Floating Glassy Top Navbar */}
-      <header className="sticky top-2.5 sm:top-4 z-40 px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-1 pointer-events-none">
-        <div className="pointer-events-auto relative z-20 max-w-[1400px] mx-auto rounded-2xl sm:rounded-3xl border border-[#2C5282]/18 dark:border-white/15 bg-white/80 dark:bg-[#1A202C]/80 backdrop-blur-2xl shadow-[0_14px_40px_rgba(44,82,130,0.12)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.52)] px-2.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-4 transition-all duration-300 hover:border-[#2C5282]/45 dark:hover:border-[#D69E2E]/45 hover:shadow-[0_18px_48px_rgba(44,82,130,0.2)] dark:hover:shadow-[0_20px_52px_rgba(44,82,130,0.3)]">
+      <header className="sticky top-2 sm:top-4 z-40 px-3 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-1 pointer-events-none">
+        <div className="pointer-events-auto relative z-20 max-w-[1400px] mx-auto rounded-2xl sm:rounded-3xl border border-[#2C5282]/18 dark:border-white/15 bg-white/80 dark:bg-[#1A202C]/80 backdrop-blur-2xl shadow-[0_14px_40px_rgba(44,82,130,0.12)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.52)] px-2.5 sm:px-5 py-1.5 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-4 transition-all duration-300 hover:border-[#2C5282]/45 dark:hover:border-[#D69E2E]/45 hover:shadow-[0_18px_48px_rgba(44,82,130,0.2)] dark:hover:shadow-[0_20px_52px_rgba(44,82,130,0.3)]">
           {/* Top-Left Navigation Arrows + Brand Lockup */}
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden w-9 h-9 rounded-full border border-[#2C5282]/20 dark:border-white/15 bg-[#F0F4F8]/85 dark:bg-white/[0.06] backdrop-blur-md text-[#1A202C] dark:text-[#F0F4F8] flex items-center justify-center shrink-0 transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-[#D69E2E]/70 hover:shadow-[0_8px_20px_rgba(44,82,130,0.25)]"
-              aria-label={t.nav.openMenu}
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-
             <div className="hidden sm:flex items-center gap-1.5 shrink-0" role="group" aria-label={t.nav.backAria}>
               <button
                 type="button"
@@ -196,12 +216,12 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                       setSearchQuery('Nov');
                     }
                   } else {
-                    setMobileMenuOpen(true);
+                    setMobileSearchOpen((prev) => !prev);
                   }
                 }}
                 title={t.dashboard.quickSearch}
                 aria-label={t.dashboard.quickSearch}
-                className="w-8 h-8 rounded-full border border-[#2C5282]/20 dark:border-white/15 bg-[#F0F4F8]/85 dark:bg-white/[0.06] backdrop-blur-md text-[#1A202C] dark:text-[#F0F4F8] hover:bg-[#2C5282] hover:border-[#2C5282] hover:text-white hover:-translate-y-0.5 hover:scale-110 hover:shadow-[0_8px_20px_rgba(44,82,130,0.35)] active:scale-95 flex items-center justify-center transition-all duration-200"
+                className="hidden md:flex w-8 h-8 rounded-full border border-[#2C5282]/20 dark:border-white/15 bg-[#F0F4F8]/85 dark:bg-white/[0.06] backdrop-blur-md text-[#1A202C] dark:text-[#F0F4F8] hover:bg-[#2C5282] hover:border-[#2C5282] hover:text-white hover:-translate-y-0.5 hover:scale-110 hover:shadow-[0_8px_20px_rgba(44,82,130,0.35)] active:scale-95 items-center justify-center transition-all duration-200"
               >
                 <Search className="w-3.5 h-3.5" />
               </button>
@@ -301,13 +321,29 @@ export function Layout({ children }: { children?: React.ReactNode }) {
           </div>
 
           {/* Top-Right Circular Action + Notification + Profile */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <button
+              ref={mobileSearchToggleRef}
+              type="button"
+              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              title={t.dashboard.quickSearch}
+              aria-label={t.dashboard.quickSearch}
+              aria-expanded={mobileSearchOpen}
+              className={`md:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full border backdrop-blur-md flex items-center justify-center transition-all duration-200 ${
+                mobileSearchOpen
+                  ? 'border-[#2C5282] bg-[#2C5282] text-white dark:border-[#F6C453] dark:bg-[#D69E2E] dark:text-[#1A202C]'
+                  : 'border-[#2C5282]/20 dark:border-white/15 bg-[#F0F4F8]/85 dark:bg-white/[0.06] text-[#1A202C] dark:text-[#F0F4F8] hover:border-[#D69E2E]/70'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+            </button>
+
             <button
               type="button"
               onClick={() => openCreateModal()}
               title={t.nav.createContent}
               aria-label={t.nav.createContent}
-              className="w-9 h-9 rounded-full border border-[#2C5282]/20 dark:border-white/15 bg-[#F0F4F8]/85 dark:bg-white/[0.06] backdrop-blur-md hover:bg-[#2C5282] hover:border-[#2C5282] hover:text-white text-[#1A202C] dark:text-[#F0F4F8] flex items-center justify-center transition-all duration-200 shadow-sm hover:-translate-y-0.5 hover:scale-105 hover:shadow-[0_10px_24px_rgba(44,82,130,0.35)]"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-[#2C5282]/20 dark:border-white/15 bg-[#F0F4F8]/85 dark:bg-white/[0.06] backdrop-blur-md hover:bg-[#2C5282] hover:border-[#2C5282] hover:text-white text-[#1A202C] dark:text-[#F0F4F8] flex items-center justify-center transition-all duration-200 shadow-sm hover:-translate-y-0.5 hover:scale-105 hover:shadow-[0_10px_24px_rgba(44,82,130,0.35)]"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -510,160 +546,74 @@ export function Layout({ children }: { children?: React.ReactNode }) {
             </div>
           </div>
         </div>
-      </header>
 
-      {/* Mobile Drawer Navigation */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
+        {/* Mobile Floating Glassy Quick Search Bar (< md) */}
+        <AnimatePresence>
+          {mobileSearchOpen && (
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 bg-[#1A202C]/70 backdrop-blur-xs"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <motion.aside
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className="relative z-10 w-72 max-w-[84vw] bg-white/85 dark:bg-[#1A202C]/88 backdrop-blur-2xl border-r border-[#2C5282]/25 dark:border-white/15 shadow-2xl p-5 flex flex-col justify-between overflow-y-auto"
+              ref={mobileSearchRef}
+              initial={{ opacity: 0, y: -8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.98 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="pointer-events-auto md:hidden max-w-[1400px] mx-auto mt-2 rounded-2xl border border-white/70 dark:border-white/18 bg-white/75 dark:bg-[#161E2C]/80 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_14px_36px_rgba(44,82,130,0.18),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)] p-2.5"
             >
-              <div>
-                <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#2C5282]/20 dark:border-white/15">
-                  <div className="py-1 flex items-center shrink-0">
-                    <PostwiseLogo className="h-5 w-auto" />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="p-1.5 rounded-lg hover:bg-[#F0F4F8]/70 dark:hover:bg-white/15 hover:scale-110 transition-all"
-                    aria-label={t.nav.closeMenu}
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Mobile Drawer Search */}
-                <div className="mb-4 md:hidden">
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t.nav.searchPlaceholder}
-                    aria-label={t.nav.searchPlaceholder}
-                    className="w-full rounded-xl border border-[#2C5282]/20 dark:border-white/15 bg-white/80 dark:bg-[#141A24]/90 px-3 py-2 text-xs text-[#1A202C] dark:text-[#F0F4F8] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#2C5282]/35"
-                  />
-                  {searchQuery.trim() !== '' && (
-                    <div className="mt-2 rounded-xl border border-[#2C5282]/15 dark:border-white/10 bg-white/95 dark:bg-[#141A24] divide-y divide-[#2C5282]/10 dark:divide-white/10 max-h-44 overflow-y-auto">
-                      {searchResults.length === 0 ? (
-                        <div className="px-3 py-2 text-[11px] text-[#4A5568] dark:text-[#CBD5E1]/70">
-                          {fmt(t.nav.searchEmpty, { query: searchQuery })}
-                        </div>
-                      ) : (
-                        searchResults.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setMobileMenuOpen(false);
-                              openEditModal(item);
-                            }}
-                            className="w-full text-left px-3 py-2 hover:bg-[#F0F4F8] dark:hover:bg-white/10"
-                          >
-                            <div className="text-xs font-semibold truncate">
-                              {item.title}
-                            </div>
-                            <div className="text-[10px] text-[#64748B] dark:text-[#CBD5E1]/65">
-                              {item.platform} · {formatDisplayDate(item.date, settings.language)}
-                            </div>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <nav className="space-y-2">
-                  {navItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = location.pathname === item.to;
-                    return (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:translate-x-1.5 hover:scale-[1.03] hover:shadow-[0_8px_24px_rgba(44,82,130,0.28)] ${
-                          isActive
-                            ? 'text-white'
-                            : 'text-[#1A202C] dark:text-[#F0F4F8]/85 bg-white/40 dark:bg-white/[0.05] hover:bg-[#2C5282]/90 hover:text-white dark:hover:bg-[#2C5282]'
-                        }`}
-                      >
-                        {isActive && (
-                          <motion.span
-                            layoutId="mobileNavActive"
-                            transition={{
-                              type: 'spring',
-                              stiffness: 420,
-                              damping: 32,
-                            }}
-                            className="absolute inset-0 rounded-xl bg-[#2C5282] shadow-md shadow-[#1A202C]/25"
-                          />
-                        )}
-                        <Icon className="relative z-10 w-4 h-4 shrink-0" />
-                        <span className="relative z-10">{item.label}</span>
-                      </NavLink>
-                    );
-                  })}
-                </nav>
-              </div>
-              <div className="space-y-2 pt-4">
-                {user ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      void signOutUser();
-                    }}
-                    className="w-full py-2.5 px-4 rounded-xl border border-red-400/35 bg-red-500/10 text-red-600 dark:text-red-300 text-xs font-semibold flex items-center justify-center gap-2 transition-all duration-200 hover:bg-red-500/20"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    {fmt(t.nav.signOutUser, { name: settings.name })}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      openAuthModal();
-                    }}
-                    className="w-full py-2.5 px-4 rounded-xl border border-[#2C5282]/30 dark:border-white/20 bg-white/50 dark:bg-white/[0.08] text-[#1A202C] dark:text-[#F0F4F8] text-xs font-semibold flex items-center justify-center gap-2 transition-all duration-200 hover:bg-[#2C5282]/15"
-                  >
-                    <LogIn className="w-3.5 h-3.5 text-[#2C5282] dark:text-[#F6C453]" />
-                    {t.nav.signInProviders}
-                  </button>
-                )}
-
+              <div className="relative flex items-center gap-2">
+                <Search className="w-4 h-4 text-[#2C5282] dark:text-[#F6C453] absolute left-3 pointer-events-none" />
+                <input
+                  ref={mobileSearchInputRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.nav.searchPlaceholder}
+                  aria-label={t.nav.searchPlaceholder}
+                  className="w-full rounded-xl border border-[#2C5282]/18 dark:border-white/15 bg-white/75 dark:bg-[#141A24]/80 pl-9 pr-3 py-2 text-xs font-medium text-[#1A202C] dark:text-[#F0F4F8] placeholder:text-[#64748B] dark:placeholder:text-[#CBD5E1]/60 focus:outline-none focus:ring-2 focus:ring-[#2C5282]/30"
+                />
                 <button
                   type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    openCreateModal();
-                  }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#D69E2E] hover:bg-[#B7791F] text-[#1A202C] text-sm font-bold transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-[0_12px_28px_rgba(214,158,46,0.4)]"
+                  onClick={() => setMobileSearchOpen(false)}
+                  aria-label={t.nav.closeMenu}
+                  className="w-8 h-8 rounded-xl border border-[#2C5282]/15 dark:border-white/12 bg-white/60 dark:bg-white/[0.06] flex items-center justify-center shrink-0 text-[#475569] dark:text-[#CBD5E1]"
                 >
-                  + {t.nav.createContent}
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </motion.aside>
-          </div>
-        )}
-      </AnimatePresence>
+              {searchQuery.trim() !== '' && (
+                <div className="mt-2 rounded-xl border border-[#2C5282]/15 dark:border-white/10 bg-white/90 dark:bg-[#141A24]/95 divide-y divide-[#2C5282]/10 dark:divide-white/10 max-h-56 overflow-y-auto">
+                  {searchResults.length === 0 ? (
+                    <div className="px-3 py-2.5 text-xs text-[#4A5568] dark:text-[#CBD5E1]/70 text-center">
+                      {fmt(t.nav.searchEmpty, { query: searchQuery })}
+                    </div>
+                  ) : (
+                    searchResults.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setMobileSearchOpen(false);
+                          openEditModal(item);
+                        }}
+                        className="w-full text-left px-3 py-2.5 hover:bg-[#F0F4F8] dark:hover:bg-white/10 transition-colors"
+                      >
+                        <div className="text-xs font-semibold text-[#1A202C] dark:text-[#F0F4F8] truncate">
+                          {item.title}
+                        </div>
+                        <div className="text-[11px] text-[#64748B] dark:text-[#CBD5E1]/70 mt-0.5">
+                          {item.platform} · {item.category} ·{' '}
+                          {formatDisplayDate(item.date, settings.language)}
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </header>
 
       {/* Workspace Body: Floating Glassy Sidebar (70% Transparency) + Smoothly Animated Main Viewport */}
-      <div className="relative z-10 flex-1 max-w-[1400px] w-full mx-auto px-3 sm:px-6 lg:px-8 pb-10 pt-4 sm:pt-5 flex gap-4 lg:gap-6">
+      <div className="relative z-10 flex-1 max-w-[1400px] w-full mx-auto px-3 sm:px-6 lg:px-8 pb-28 lg:pb-10 pt-3 sm:pt-5 flex gap-4 lg:gap-6">
         {/* Desktop Floating Glassy Sidebar Rail (70% Transparent) */}
         <aside
           aria-label={t.nav.openMenu}
@@ -747,6 +697,67 @@ export function Layout({ children }: { children?: React.ReactNode }) {
           </AnimatePresence>
         </main>
       </div>
+
+      {/* Mobile & Tablet Liquid Glass Bottom Navigation (< lg) */}
+      <nav
+        aria-label={t.nav.openMenu}
+        className="fixed inset-x-2.5 sm:inset-x-4 bottom-[max(0.625rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-lg lg:hidden pointer-events-auto"
+      >
+        <div className="relative overflow-hidden rounded-[28px] p-1.5 bg-white/52 dark:bg-[#141C2B]/56 backdrop-blur-2xl backdrop-saturate-[190%] border border-white/75 dark:border-white/20 shadow-[0_14px_38px_-6px_rgba(44,82,130,0.26),0_4px_14px_rgba(15,23,42,0.12),inset_0_1.5px_1px_rgba(255,255,255,0.88),inset_0_-1px_1px_rgba(44,82,130,0.12)] dark:shadow-[0_18px_44px_-6px_rgba(0,0,0,0.68),0_4px_16px_rgba(0,0,0,0.42),inset_0_1.5px_1px_rgba(255,255,255,0.26),inset_0_-1px_1px_rgba(0,0,0,0.38)]">
+          {/* Top specular liquid rim highlight */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-2 top-0 h-1/2 rounded-t-[24px] bg-gradient-to-b from-white/55 via-white/12 to-transparent dark:from-white/18 dark:via-white/[0.03] dark:to-transparent"
+          />
+          {/* Subtle refractive glass tint */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-[28px] bg-gradient-to-r from-[#2C5282]/[0.06] via-transparent to-[#D69E2E]/[0.07] dark:from-[#60A5FA]/[0.08] dark:via-transparent dark:to-[#F6C453]/[0.07]"
+          />
+
+          <div className="relative z-10 grid grid-cols-6 items-center gap-0.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = location.pathname === item.to;
+              const shortLabel =
+                mobileNavLabels[item.to]?.[settings.language] || item.label;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  title={item.label}
+                  aria-label={item.label}
+                  className={`relative min-h-[48px] min-w-0 rounded-[22px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-colors duration-200 active:scale-95 ${
+                    isActive
+                      ? 'text-[#1E3A5F] dark:text-[#F6C453]'
+                      : 'text-[#334155] dark:text-[#CBD5E1]/80 hover:text-[#1E3A5F] dark:hover:text-white'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="mobileLiquidGlassPill"
+                      transition={{
+                        type: 'spring',
+                        stiffness: 420,
+                        damping: 32,
+                        mass: 0.8,
+                      }}
+                      className="absolute inset-0 rounded-[22px] bg-gradient-to-b from-white/80 via-[#2C5282]/14 to-[#2C5282]/22 dark:from-white/22 dark:via-[#F6C453]/16 dark:to-[#D69E2E]/22 border border-[#2C5282]/28 dark:border-[#F6C453]/45 shadow-[0_6px_16px_rgba(44,82,130,0.18),inset_0_1px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_6px_18px_rgba(246,196,83,0.2),inset_0_1px_1px_rgba(255,255,255,0.34)] backdrop-blur-md"
+                    />
+                  )}
+                  <Icon
+                    className="relative z-10 w-[18px] h-[18px] shrink-0 transition-transform duration-200"
+                    strokeWidth={isActive ? 2.25 : 1.85}
+                  />
+                  <span className="relative z-10 text-[10px] leading-none font-semibold tracking-tight truncate max-w-full">
+                    {shortLabel}
+                  </span>
+                </NavLink>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
 
       <ContentModal />
     </div>
